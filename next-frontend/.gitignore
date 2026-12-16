@@ -42,3 +42,4 @@ next-env.d.ts
 openapi.json
 
 .playwright-cli/
+playwright-report/
