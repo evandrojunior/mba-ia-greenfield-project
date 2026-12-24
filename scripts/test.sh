@@ -19,13 +19,20 @@ frontend() {
 # O Playwright roda no host e exige o dev server com MSW_ENABLED=true; no fim volta ao dev server normal.
 e2e() {
   log "Frontend: Playwright (dev server com MSW)"
+  # Registrado antes de trocar o modo: falha, timeout ou Ctrl+C também restauram o front normal.
+  # O status de saída original é preservado.
+  trap restore_front EXIT
+  trap 'exit 130' INT TERM
   (cd "$FRONT" && docker compose restart next-frontend)
   start_front_dev "MSW_ENABLED=true"
-  local rc=0
-  (cd "$FRONT" && npx playwright test) || rc=$?
-  (cd "$FRONT" && docker compose restart next-frontend)
-  start_front_dev
-  return "$rc"
+  (cd "$FRONT" && npx playwright test)
+}
+
+restore_front() {
+  trap - EXIT INT TERM
+  echo "Restaurando o dev server normal do frontend..."
+  (cd "$FRONT" && docker compose restart next-frontend && start_front_dev) ||
+    echo "AVISO: não consegui restaurar o frontend; rode scripts/up.sh." >&2
 }
 
 case "${1:-all}" in

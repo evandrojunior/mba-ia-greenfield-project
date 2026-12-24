@@ -17,11 +17,12 @@ wait_http() {
 }
 
 # Sobe o dev server do front (3001) em background, se ainda não responde. Uso: start_front_dev [VAR=valor]
+# O compose do front define MSW_ENABLED=true; por isso o padrão aqui força false (front real, falando com a API).
 start_front_dev() {
   if curl -s -o /dev/null http://localhost:3001; then
     echo "Frontend já responde em :3001, mantendo."
     return
   fi
-  (cd "$FRONT" && docker compose exec -T -d next-frontend sh -c "${1:-} npm run dev")
+  (cd "$FRONT" && docker compose exec -T -d next-frontend sh -c "${1:-MSW_ENABLED=false} npm run dev")
   wait_http http://localhost:3001
 }
