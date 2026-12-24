@@ -37,6 +37,18 @@ Inside a container, `localhost` refers to the container itself, not the host mac
 
 This applies to all environment variables, configuration files, and code that references service hosts.
 
+## Subindo, testando e derrubando os ambientes
+
+**Agentes: sempre use estes scripts** (em `scripts/`) em vez de repetir os comandos do README. Rode a partir da raiz do repo.
+
+| Script | O que faz |
+|--------|-----------|
+| `scripts/up.sh` | Sobe backend (containers, `npm install`, migrations, `start:dev`) e frontend (containers, `npm install`, `npm run dev`). Idempotente; espera API (`:3000`) e front (`:3001`) responderem. Exige `next-frontend/.env.local`. |
+| `scripts/test.sh [backend\|frontend\|e2e\|all]` | Roda os testes (padrão `all`). `e2e` reinicia o dev server do front com `MSW_ENABLED=true`, roda o Playwright no host e restaura o dev server normal. Requer `up.sh` antes. |
+| `scripts/down.sh` | Para as stacks do frontend e do backend ao terminar (`stop`, não `down`: o db não tem volume nomeado e removê-lo apagaria os dados). `up.sh` retoma os containers. |
+
+URLs: frontend http://localhost:3001, API http://localhost:3000, Mailpit http://localhost:8025.
+
 ## Working Principles
 
 - **Single Responsibility:** each module, service, and function should have a clear, focused responsibility. Re-evaluate adherence at every step — when a module starts owning logic or entities that are not its own (e.g., a service creating an entity from another domain), extract it immediately into the proper module instead of deferring to a later corrective task.
