@@ -3,9 +3,9 @@
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-log "Backend: containers (API, PostgreSQL, Mailpit)"
+log "Backend: containers (API, PostgreSQL, Mailpit, MinIO, Redis)"
 cd "$BACK"
-docker compose up -d
+docker compose up -d --build
 docker compose exec -T nestjs-api npm install
 docker compose exec -T nestjs-api npm run migration:run
 
