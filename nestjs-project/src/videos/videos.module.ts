@@ -29,5 +29,6 @@ import { VideosService } from './videos.service';
     StorageModule,
   ],
   providers: [VideosService, VideoUploadsService],
+  exports: [VideoUploadsService],
 })
 export class VideosModule {}

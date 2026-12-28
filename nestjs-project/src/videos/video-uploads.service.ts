@@ -31,6 +31,7 @@ import {
   ENQUEUE_TIMEOUT_MS,
   MAX_VIDEO_SIZE_BYTES,
   PART_URL_EXPIRATION_SECONDS,
+  UPLOAD_EXPIRATION_MS,
   UPLOAD_PART_SIZE_BYTES,
   VIDEO_JOBS,
   VIDEO_QUEUES,
@@ -155,6 +156,48 @@ export class VideoUploadsService {
     }
     await this.enqueueProcessing(video.id);
     return video;
+  }
+
+  async cancel(userId: string, publicId: string): Promise<void> {
+    const video = await this.videosService.findOwned(publicId, userId);
+    if (await this.removeUploading(video)) return;
+
+    const current = await this.videosService.findById(video.id);
+    throw current
+      ? new VideoNotUploadingException()
+      : new VideoNotFoundException();
+  }
+
+  /** Remove os uploads iniciados há mais de 24h. Roda em segundo plano, sem requisição para responder. */
+  async expireStaleUploads(): Promise<void> {
+    const stale =
+      await this.videosService.findUploadingOlderThan(UPLOAD_EXPIRATION_MS);
+    for (const video of stale) {
+      try {
+        await this.removeUploading(video);
+      } catch (error) {
+        // A falha em um não pode impedir a limpeza dos demais.
+        this.logger.error(`Could not expire upload of ${video.id}`, error);
+      }
+    }
+  }
+
+  /**
+   * O registro sai primeiro: só quem o removeu mexe no storage, então uma conclusão já aceita
+   * nunca perde o objeto.
+   */
+  private async removeUploading(video: Video): Promise<boolean> {
+    if (!(await this.videosService.deleteUploading(video.id))) return false;
+
+    const { original_key: key, upload_id: uploadId } = video as UploadingVideo;
+    try {
+      await this.storage.abortMultipartUpload(key, uploadId);
+    } catch (error) {
+      // Uma conclusão simultânea pode já ter consumido o multipart; o objeto é apagado a seguir.
+      if (!(error instanceof StorageUploadNotFoundError)) throw error;
+    }
+    await this.storage.deleteObject(key);
+    return true;
   }
 
   private async finishUpload(

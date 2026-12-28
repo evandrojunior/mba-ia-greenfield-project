@@ -321,4 +321,99 @@ describe('VideoUploadsService (integration)', () => {
       }, 30000);
     });
   });
+
+  describe('cancelamento e expiração', () => {
+    const expectGone = async (video: Video) => {
+      await expect(videos.existsBy({ id: video.id })).resolves.toBe(false);
+      await expect(
+        storage.getObjectSize(video.original_key),
+      ).resolves.toBeNull();
+      await expect(
+        storage.listParts(video.original_key, video.upload_id!),
+      ).rejects.toBeInstanceOf(StorageUploadNotFoundError);
+    };
+
+    it('should remove the row and the upload', async () => {
+      const video = await initiate();
+      await sendPart(video, 1, 'um');
+
+      await service.cancel(channel.user_id, video.public_id);
+
+      await expectGone(video);
+    });
+
+    it('should refuse to cancel a video in processing and keep it', async () => {
+      const video = await initiate();
+      const etag = await sendPart(video, 1, 'um');
+      await service.complete(channel.user_id, video.public_id, [
+        { partNumber: 1, etag },
+      ]);
+
+      await expect(
+        service.cancel(channel.user_id, video.public_id),
+      ).rejects.toThrow(VideoNotUploadingException);
+
+      await expect(videos.existsBy({ id: video.id })).resolves.toBe(true);
+      await expect(storage.getObjectSize(video.original_key)).resolves.toBe(2);
+    });
+
+    it('should expire an upload started 25h ago and keep one started 23h ago', async () => {
+      const [stale, recent] = [await initiate(), await initiate()];
+      const startedAgo = (video: Video, hours: number) =>
+        dataSource.query(
+          `UPDATE videos SET created_at = now() - $2 * interval '1 hour' WHERE id = $1`,
+          [video.id, hours],
+        );
+      await startedAgo(stale, 25);
+      await startedAgo(recent, 23);
+
+      await service.expireStaleUploads();
+
+      await expectGone(stale);
+      await expect(
+        service.listParts(channel.user_id, recent.public_id),
+      ).resolves.toEqual([]);
+    });
+
+    it('should let only one win when completing and cancelling at the same time', async () => {
+      const outcomes = new Set<string>();
+      for (let round = 0; round < 30; round++) {
+        const video = await initiate();
+        const etag = await sendPart(video, 1, 'conteudo');
+        const complete = () =>
+          service.complete(channel.user_id, video.public_id, [
+            { partNumber: 1, etag },
+          ]);
+        const cancel = async () => {
+          // Atrasos crescentes fazem o cancelamento cair em pontos diferentes da conclusão.
+          await new Promise((resolve) => setTimeout(resolve, round % 10));
+          return service.cancel(channel.user_id, video.public_id);
+        };
+
+        const [completed, cancelled] = await Promise.allSettled([
+          complete(),
+          cancel(),
+        ]);
+
+        const winners = [completed, cancelled].filter(
+          (r) => r.status === 'fulfilled',
+        );
+        expect(winners).toHaveLength(1);
+        if (completed.status === 'fulfilled') {
+          outcomes.add('complete');
+          await expect(
+            videos.findOneByOrFail({ id: video.id }),
+          ).resolves.toMatchObject({ processing_status: 'processing' });
+          await expect(storage.getObjectSize(video.original_key)).resolves.toBe(
+            8,
+          );
+        } else {
+          outcomes.add('cancel');
+          await expectGone(video);
+        }
+      }
+      // As duas ordens precisam ter acontecido, ou o teste não exercitou a corrida.
+      expect(outcomes.size).toBe(2);
+    }, 30_000);
+  });
 });

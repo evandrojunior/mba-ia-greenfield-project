@@ -35,6 +35,8 @@ describe('VideoUploadsService', () => {
     findOwned: jest.fn(),
     findById: jest.fn(),
     transition: jest.fn(),
+    deleteUploading: jest.fn(),
+    findUploadingOlderThan: jest.fn(),
   };
   const channelsService = { findByUserId: jest.fn() };
   const storage = {
@@ -367,5 +369,80 @@ describe('VideoUploadsService', () => {
 
       await expect(run()).rejects.toThrow(QueueUnavailableException);
     }, 10_000);
+  });
+
+  describe('cancel', () => {
+    const run = () => service.cancel('user-1', 'abc');
+
+    beforeEach(() => {
+      videosService.findOwned.mockResolvedValue(videoIn(UPLOADING));
+      videosService.deleteUploading.mockResolvedValue(true);
+    });
+
+    it('should remove the row before touching the storage', async () => {
+      await run();
+
+      expect(storage.abortMultipartUpload).toHaveBeenCalledWith(
+        'videos/video-1/original',
+        'upload-1',
+      );
+      expect(storage.deleteObject).toHaveBeenCalledWith(
+        'videos/video-1/original',
+      );
+      const [removed] = videosService.deleteUploading.mock.invocationCallOrder;
+      const [aborted] = storage.abortMultipartUpload.mock.invocationCallOrder;
+      expect(removed).toBeLessThan(aborted);
+    });
+
+    it('should still delete the object when the upload no longer exists', async () => {
+      storage.abortMultipartUpload.mockRejectedValue(
+        new StorageUploadNotFoundError(),
+      );
+
+      await expect(run()).resolves.toBeUndefined();
+      expect(storage.deleteObject).toHaveBeenCalled();
+    });
+
+    it.each([
+      ['VIDEO_NOT_UPLOADING', videoIn(PROCESSING), VideoNotUploadingException],
+      ['VIDEO_NOT_FOUND', null, VideoNotFoundException],
+    ])(
+      'should fail with %s and keep the storage when nothing was removed',
+      async (_code, current, exception) => {
+        videosService.deleteUploading.mockResolvedValue(false);
+        videosService.findById.mockResolvedValue(current);
+
+        await expect(run()).rejects.toThrow(exception);
+        expect(storage.abortMultipartUpload).not.toHaveBeenCalled();
+        expect(storage.deleteObject).not.toHaveBeenCalled();
+      },
+    );
+
+    it('should propagate VIDEO_NOT_FOUND for a non-owner', async () => {
+      videosService.findOwned.mockRejectedValue(new VideoNotFoundException());
+
+      await expect(run()).rejects.toThrow(VideoNotFoundException);
+      expect(videosService.deleteUploading).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('expireStaleUploads', () => {
+    it('should keep going when one of the uploads fails', async () => {
+      videosService.findUploadingOlderThan.mockResolvedValue([
+        { ...videoIn(UPLOADING), id: 'video-1', original_key: 'key-1' },
+        { ...videoIn(UPLOADING), id: 'video-2', original_key: 'key-2' },
+      ]);
+      videosService.deleteUploading.mockResolvedValue(true);
+      storage.abortMultipartUpload.mockRejectedValueOnce(
+        new Error('storage down'),
+      );
+
+      await expect(service.expireStaleUploads()).resolves.toBeUndefined();
+
+      expect(videosService.findUploadingOlderThan).toHaveBeenCalledWith(
+        86_400_000,
+      );
+      expect(storage.deleteObject).toHaveBeenCalledWith('key-2');
+    });
   });
 });

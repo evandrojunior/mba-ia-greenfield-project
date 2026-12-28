@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 8/19 completed
+**SIs:** 9/19 completed
 
 ### SI-03.1 — Infra: Subir MinIO, Redis e FFmpeg no Compose
 - **Status:** completed
@@ -57,8 +57,8 @@
   - A queda da fila é testada com o Redis real atrás de um proxy TCP derrubado no meio do teste.
 
 ### SI-03.9 — Implementar Cancelamento e Expiração de Uploads
-- **Status:** pending
-- **Tests:** —
+- **Status:** completed
+- **Tests:** 56 passing (total dos dois arquivos de VideoUploadsService)
 - **Observations:** none
 
 ### SI-03.10 — Expor Endpoint de Iniciação do Upload

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Raw, Repository } from 'typeorm';
 import { isPgUniqueViolationOnColumn } from '../common/database/pg-errors.util';
 import { VideoNotFoundException } from '../common/exceptions/domain.exception';
 import {
@@ -101,6 +101,26 @@ export class VideosService {
       changes,
     );
     return affected === 1;
+  }
+
+  /** Remove o vídeo só se ele ainda está em `uploading`; `false` se já saiu desse estado ou não existe. */
+  async deleteUploading(id: string): Promise<boolean> {
+    const { affected } = await this.videos.delete({
+      id,
+      processing_status: VideoProcessingStatus.UPLOADING,
+    });
+    return affected === 1;
+  }
+
+  async findUploadingOlderThan(ageMs: number): Promise<Video[]> {
+    return this.videos.findBy({
+      processing_status: VideoProcessingStatus.UPLOADING,
+      // `created_at` vem do relógio do banco, então a idade também é medida por ele.
+      created_at: Raw(
+        (column) => `${column} < now() - :ageMs * interval '1 millisecond'`,
+        { ageMs },
+      ),
+    });
   }
 
   private async findWithChannel(publicId: string): Promise<Video | null> {
