@@ -9,6 +9,7 @@ import { DomainExceptionFilter } from '../src/common/filters/domain-exception.fi
 import { ValidationExceptionFilter } from '../src/common/filters/validation-exception.filter';
 import { MailService } from '../src/mail/mail.service';
 import { cleanAllTables } from '../src/test/create-test-data-source';
+import { useCompleteUploadBodyParser } from '../src/videos/complete-upload-body-parser';
 import { Video } from '../src/videos/entities/video.entity';
 
 export interface ErrorBody {
@@ -49,6 +50,7 @@ export class VideosE2eApp {
       imports: [AppModule],
     }).compile();
     const app = moduleFixture.createNestApplication<INestApplication<App>>();
+    useCompleteUploadBodyParser(app);
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,

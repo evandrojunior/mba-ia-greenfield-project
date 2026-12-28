@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 11/19 completed
+**SIs:** 12/19 completed
 
 ### SI-03.1 — Infra: Subir MinIO, Redis e FFmpeg no Compose
 - **Status:** completed
@@ -74,9 +74,11 @@
 - **Observations:** none
 
 ### SI-03.12 — Expor Endpoints de Conclusão e Cancelamento
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 7 passing — `test/videos-upload-outcome.e2e-spec.ts`
+- **Observations:**
+  - O limite do parser JSON foi ampliado para 1 MB só na rota de conclusão, numa função usada pelo `main.ts` e pelo setup do E2E.
+  - O Nest deixa de registrar o parser global se encontra outro middleware chamado `jsonParser`; o parser da rota fica dentro de uma função com outro nome, senão todas as demais rotas perdem o corpo.
 
 ### SI-03.13 — Implementar VideoDeliveryService
 - **Status:** pending
