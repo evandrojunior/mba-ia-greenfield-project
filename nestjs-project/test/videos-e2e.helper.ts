@@ -26,6 +26,11 @@ export interface InitiateBody {
   part_count: number;
 }
 
+export interface SignPartsBody {
+  parts: { part_number: number; url: string }[];
+  expires_in: number;
+}
+
 /** Aplicação completa dos testes E2E de vídeo, com Postgres, MinIO e Redis reais. */
 export class VideosE2eApp {
   readonly videos: Repository<Video>;
@@ -98,5 +103,34 @@ export class VideosE2eApp {
       .send({ email, password })
       .expect(200);
     return (res.body as { access_token: string }).access_token;
+  }
+
+  /** Inicia um upload pela API e devolve o `public_id`. */
+  async initiateUpload(token: string, size: number): Promise<string> {
+    const res = await this.http()
+      .post('/videos')
+      .auth(token, { type: 'bearer' })
+      .send({ filename: 'aula.mp4', content_type: 'video/mp4', size })
+      .expect(201);
+    return (res.body as InitiateBody).public_id;
+  }
+
+  /** Assina a parte pela API e a envia ao storage com `PUT`, como o navegador. */
+  async sendPart(
+    token: string,
+    publicId: string,
+    partNumber: number,
+    content: Buffer,
+  ): Promise<Response> {
+    const res = await this.http()
+      .post(`/videos/${publicId}/upload/part-urls`)
+      .auth(token, { type: 'bearer' })
+      .send({ part_numbers: [partNumber] })
+      .expect(200);
+    const { parts } = res.body as SignPartsBody;
+    return fetch(parts[0].url, {
+      method: 'PUT',
+      body: new Uint8Array(content),
+    });
   }
 }

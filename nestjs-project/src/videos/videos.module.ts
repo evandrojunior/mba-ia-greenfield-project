@@ -6,6 +6,7 @@ import { ChannelsModule } from '../channels/channels.module';
 import queueConfig from '../config/queue.config';
 import { StorageModule } from '../storage/storage.module';
 import { Video } from './entities/video.entity';
+import { VideoUploadsController } from './video-uploads.controller';
 import { VideoUploadsService } from './video-uploads.service';
 import { VIDEO_QUEUES } from './videos.constants';
 import { VideosController } from './videos.controller';
@@ -29,7 +30,7 @@ import { VideosService } from './videos.service';
     ChannelsModule,
     StorageModule,
   ],
-  controllers: [VideosController],
+  controllers: [VideosController, VideoUploadsController],
   providers: [VideosService, VideoUploadsService],
   exports: [VideoUploadsService],
 })

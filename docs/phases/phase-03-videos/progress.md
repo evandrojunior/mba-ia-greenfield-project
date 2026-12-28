@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 10/19 completed
+**SIs:** 11/19 completed
 
 ### SI-03.1 — Infra: Subir MinIO, Redis e FFmpeg no Compose
 - **Status:** completed
@@ -69,8 +69,8 @@
   - O `openapi.json` versionado tem os DTOs de entrada sem campos (`properties: {}`), porque `openapi:export` roda por `ts-node`, sem o plugin do Swagger. Tratado no SI-03.19.
 
 ### SI-03.11 — Expor Endpoints de Partes do Upload
-- **Status:** pending
-- **Tests:** —
+- **Status:** completed
+- **Tests:** 5 passing — `test/videos-upload-parts.e2e-spec.ts`
 - **Observations:** none
 
 ### SI-03.12 — Expor Endpoints de Conclusão e Cancelamento
