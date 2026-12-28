@@ -8,11 +8,11 @@ More info in the project overview: [docs/project-plan.md](docs/project-plan.md)
 
 ## Repository Structure
 
-This is a monorepo with two main areas:
+This is a monorepo with three main areas:
 
-- `nestjs-project/` — Backend API (NestJS 11, TypeScript, Express). Contains modules for users, channels, videos, comments, etc.
+- `nestjs-project/` — Backend API (NestJS 11, TypeScript, Express). Contains modules for auth, users, channels, mail, videos and video processing. Comments and likes are planned for phase 06.
 - `docs/` — Project documentation, architecture diagrams, and planning.
-- `next-frontend/` (Next.js) — not yet initialized
+- `next-frontend/` — Web interface (Next.js 16, App Router). Contains the authentication screens and their BFF Route Handlers; there are no video screens yet.
 
 ## Architecture (C4 Container Diagram)
 
@@ -21,7 +21,7 @@ See `docs/diagrams/software-arch.mermaid` for the full diagram. Key containers:
 - **Frontend** (Next.js) → calls API via REST, streams from Object Storage
 - **API** (Nest.js) → business rules, auth, reads/writes DB, uploads to storage, publishes jobs to queue, sends emails. Video bytes never pass through it: the browser sends and reads files directly on the storage with presigned URLs
 - **Video Worker** (FFmpeg) → consumes jobs from queue, processes videos, updates DB and storage
-- **Database** (PostgreSQL) → users, channels, videos, comments, likes
+- **Database** (PostgreSQL) → users, channels, videos and auth tokens (comments and likes in phase 06)
 - **Object Storage** (S3/MinIO) → video files and thumbnails
 - **Message Queue** (Redis + BullMQ) → video processing and upload cleanup jobs
 - **Email Service** (SMTP) → account confirmation and password recovery
