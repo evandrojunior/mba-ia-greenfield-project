@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 9/19 completed
+**SIs:** 10/19 completed
 
 ### SI-03.1 — Infra: Subir MinIO, Redis e FFmpeg no Compose
 - **Status:** completed
@@ -62,9 +62,11 @@
 - **Observations:** none
 
 ### SI-03.10 — Expor Endpoint de Iniciação do Upload
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 5 passing — `test/videos-initiate-upload.e2e-spec.ts`
+- **Observations:**
+  - `test/videos-e2e.helper.ts` reúne o setup comum dos 4 E2E de vídeo.
+  - O `openapi.json` versionado tem os DTOs de entrada sem campos (`properties: {}`), porque `openapi:export` roda por `ts-node`, sem o plugin do Swagger. Tratado no SI-03.19.
 
 ### SI-03.11 — Expor Endpoints de Partes do Upload
 - **Status:** pending

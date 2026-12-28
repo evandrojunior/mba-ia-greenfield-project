@@ -8,6 +8,7 @@ import { StorageModule } from '../storage/storage.module';
 import { Video } from './entities/video.entity';
 import { VideoUploadsService } from './video-uploads.service';
 import { VIDEO_QUEUES } from './videos.constants';
+import { VideosController } from './videos.controller';
 import { VideosService } from './videos.service';
 
 @Module({
@@ -28,6 +29,7 @@ import { VideosService } from './videos.service';
     ChannelsModule,
     StorageModule,
   ],
+  controllers: [VideosController],
   providers: [VideosService, VideoUploadsService],
   exports: [VideoUploadsService],
 })
