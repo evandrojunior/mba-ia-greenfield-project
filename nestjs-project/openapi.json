@@ -7,7 +7,14 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -81,7 +88,16 @@
       "get": {
         "description": "Validates the confirmation token and marks the user's email as confirmed.",
         "operationId": "AuthController_confirmEmail",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "204": {
             "description": "Email confirmed successfully"
@@ -1140,27 +1156,89 @@
     "schemas": {
       "RegisterDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
       },
       "ResendConfirmationDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        },
+        "required": [
+          "email"
+        ]
       },
       "LoginDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
       },
       "RefreshTokenDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "refresh_token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "refresh_token"
+        ]
       },
       "ForgotPasswordDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        },
+        "required": [
+          "email"
+        ]
       },
       "ResetPasswordDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "new_password": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "token",
+          "new_password"
+        ]
       },
       "InitiateUploadDto": {
         "type": "object",
@@ -1169,11 +1247,12 @@
             "type": "string",
             "description": "Nome do arquivo escolhido pelo usuário; sem a extensão, vira o título.",
             "minLength": 1,
-            "maxLength": 255
+            "maxLength": 255,
+            "pattern": "^[^\\0]*$"
           },
           "content_type": {
             "type": "string",
-            "description": "Tipo do arquivo.",
+            "description": "Tipo do arquivo: `video/mp4`, `video/webm` ou `video/quicktime`.",
             "enum": [
               "video/mp4",
               "video/webm",
@@ -1181,9 +1260,8 @@
             ]
           },
           "size": {
-            "type": "integer",
+            "type": "number",
             "description": "Tamanho do arquivo em bytes, até 10 GiB.",
-            "format": "int64",
             "minimum": 1,
             "maximum": 10737418240
           }
@@ -1206,21 +1284,21 @@
             "example": "Minhas férias"
           },
           "processing_status": {
-            "type": "string",
             "enum": [
               "uploading",
               "processing",
               "ready",
               "failed"
             ],
+            "type": "string",
             "example": "uploading"
           },
           "publication_status": {
-            "type": "string",
             "enum": [
               "draft",
               "published"
             ],
+            "type": "string",
             "example": "draft"
           },
           "part_size": {
@@ -1254,31 +1332,31 @@
             "example": "Minhas férias"
           },
           "processing_status": {
-            "type": "string",
             "enum": [
               "uploading",
               "processing",
               "ready",
               "failed"
             ],
+            "type": "string",
             "example": "ready"
           },
           "publication_status": {
-            "type": "string",
             "enum": [
               "draft",
               "published"
             ],
+            "type": "string",
             "example": "draft"
           },
           "failure_reason": {
-            "type": "string",
+            "nullable": true,
             "enum": [
               "FILE_TOO_LARGE",
               "INVALID_MEDIA",
               "PROCESSING_ERROR"
             ],
-            "nullable": true,
+            "type": "string",
             "description": "Preenchido só quando `processing_status` é `failed`",
             "example": null
           },
@@ -1363,16 +1441,15 @@
         "type": "object",
         "properties": {
           "part_numbers": {
-            "type": "array",
-            "description": "Números das partes a enviar, sem repetição.",
-            "items": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 10000
-            },
+            "description": "Números das partes a enviar, sem repetição: até 100 por chamada.",
+            "uniqueItems": true,
             "minItems": 1,
-            "maxItems": 100,
-            "uniqueItems": true
+            "type": "array",
+            "items": {
+              "type": "number",
+              "maximum": 10000,
+              "minimum": 1
+            }
           }
         },
         "required": [
@@ -1465,14 +1542,13 @@
         "type": "object",
         "properties": {
           "part_number": {
-            "type": "integer",
+            "type": "number",
             "minimum": 1,
             "maximum": 10000
           },
           "etag": {
             "type": "string",
-            "description": "Header `ETag` devolvido pelo storage no envio da parte.",
-            "minLength": 1
+            "description": "Header `ETag` devolvido pelo storage no envio da parte."
           }
         },
         "required": [
@@ -1485,8 +1561,8 @@
         "properties": {
           "parts": {
             "description": "Todas as partes enviadas, sem repetição.",
+            "uniqueItems": true,
             "minItems": 1,
-            "maxItems": 10000,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CompletedPartDto"
@@ -1505,13 +1581,13 @@
             "example": "dQw4w9WgXcQ"
           },
           "processing_status": {
-            "type": "string",
             "enum": [
               "uploading",
               "processing",
               "ready",
               "failed"
             ],
+            "type": "string",
             "example": "processing"
           }
         },

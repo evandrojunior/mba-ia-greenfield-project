@@ -114,9 +114,9 @@
 
 ### SI-03.19 — Atualizar Contrato OpenAPI e Documentação
 - **Status:** completed
-- **Tests:** 11 passing — `src/openapi-export.integration-spec.ts` (2 novos)
+- **Tests:** 12 passing — `src/openapi-export.integration-spec.ts` (3 novos)
 - **Observations:**
-  - Os DTOs de requisição da autenticação continuam sem propriedades no `openapi.json`: o plugin do Swagger só roda no `nest build`, e o export usa `ts-node`. Os de vídeo foram declarados com `@ApiProperty`; os da Fase 02 ficaram como estavam.
+  - O `openapi:export` passou a compilar com `nest build` numa pasta própria, em vez de `ts-node`: só assim o plugin do Swagger descreve os DTOs de requisição. Corrigido na revisão do PR; os DTOs da Fase 02 também ganharam os campos que faltavam no contrato.
   - `next-frontend/CLAUDE.md` cita o workflow `.github/workflows/openapi-freshness.yml` e a cópia `next-frontend/openapi.json`, que não existem no repositório.
 
 ### Verificação final

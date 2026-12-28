@@ -184,23 +184,36 @@ describe('exportSpec (integration)', () => {
         expect(Object.keys(documented.responses).sort()).toEqual(statuses);
       }
     });
+  });
+});
 
-    it('describes the request bodies', () => {
-      const { schemas } = document.components as {
-        schemas: Record<string, { properties: object; required: string[] }>;
-      };
+// O Jest compila sem o plugin do Swagger, que descreve os DTOs de requisição;
+// por isso a conferência é no arquivo gerado por `npm run openapi:export`.
+describe('openapi.json', () => {
+  const { components } = JSON.parse(readFileSync('openapi.json', 'utf-8')) as {
+    components: {
+      schemas: Record<string, { properties: object; required?: string[] }>;
+    };
+  };
 
-      expect(schemas.InitiateUploadDto.required).toEqual([
-        'filename',
-        'content_type',
-        'size',
-      ]);
-      expect(schemas.SignPartsDto.required).toEqual(['part_numbers']);
-      expect(schemas.CompleteUploadDto.required).toEqual(['parts']);
-      expect(schemas.CompletedPartDto.required).toEqual([
-        'part_number',
-        'etag',
-      ]);
-    });
+  it('describes the properties of every schema', () => {
+    const empty = Object.entries(components.schemas)
+      .filter(([, { properties }]) => Object.keys(properties).length === 0)
+      .map(([name]) => name);
+
+    expect(empty).toEqual([]);
+  });
+
+  it('declares the required fields of the video request bodies', () => {
+    const { schemas } = components;
+
+    expect(schemas.InitiateUploadDto.required).toEqual([
+      'filename',
+      'content_type',
+      'size',
+    ]);
+    expect(schemas.SignPartsDto.required).toEqual(['part_numbers']);
+    expect(schemas.CompleteUploadDto.required).toEqual(['parts']);
+    expect(schemas.CompletedPartDto.required).toEqual(['part_number', 'etag']);
   });
 });
