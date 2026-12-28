@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 3/19 completed
+**SIs:** 4/19 completed
 
 ### SI-03.1 — Infra: Subir MinIO, Redis e FFmpeg no Compose
 - **Status:** completed
@@ -26,9 +26,10 @@
   - A criação do bucket na subida da API passa a valer quando o `VideosModule` importar o `StorageModule` (SI-03.7); aqui foi verificada pelo teste de integração.
 
 ### SI-03.4 — Criar Entidade Video e Migration
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 10 passing (vídeo, módulo e migrations); 119 passing nas suítes que usam as entidades
+- **Observations:**
+  - O `DROP TABLE ... CASCADE` em paralelo de `migrations.integration-spec.ts` entrava em deadlock com a nova FK e deixava o banco pela metade; virou um comando único.
 
 ### SI-03.5 — Implementar VideosService com ID Público e Regra de Acesso
 - **Status:** pending
