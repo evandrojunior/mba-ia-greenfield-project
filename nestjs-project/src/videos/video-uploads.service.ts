@@ -261,15 +261,7 @@ export class VideoUploadsService {
   private async enqueueProcessing(videoId: string): Promise<void> {
     try {
       await Promise.race([
-        this.processingQueue.add(
-          VIDEO_JOBS.PROCESS,
-          { videoId },
-          {
-            jobId: videoId,
-            attempts: 3,
-            backoff: { type: 'exponential', delay: 30_000 },
-          },
-        ),
+        this.addProcessingJob(videoId),
         // Se o Redis nunca esteve no ar, `add` espera a primeira conexão sem falhar.
         delay(ENQUEUE_TIMEOUT_MS, undefined, { ref: false }).then(() => {
           throw new Error('Timed out waiting for the queue');
@@ -278,6 +270,26 @@ export class VideoUploadsService {
     } catch (error) {
       this.logger.error(`Could not enqueue video ${videoId}`, error);
       throw new QueueUnavailableException();
+    }
+  }
+
+  private async addProcessingJob(videoId: string): Promise<void> {
+    const job = await this.processingQueue.add(
+      VIDEO_JOBS.PROCESS,
+      { videoId },
+      {
+        jobId: videoId,
+        attempts: 3,
+        backoff: { type: 'exponential', delay: 30_000 },
+      },
+    );
+    // `add` ignora um id que já existe. Um job falho com o vídeo ainda em `processing` indica que o
+    // worker não conseguiu gravar o estado final: sem repetir, o vídeo ficaria preso.
+    if (await job.isFailed()) {
+      await job.retry('failed', {
+        resetAttemptsMade: true,
+        resetAttemptsStarted: true,
+      });
     }
   }
 

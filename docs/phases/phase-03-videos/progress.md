@@ -99,7 +99,7 @@
 - **Status:** completed
 - **Tests:** 23 passing — `src/video-processing/video-processing.service.spec.ts` (7), `src/video-processing/video-processing.service.integration-spec.ts` (4), `src/video-processing/video.processor.spec.ts` (8), `src/video-processing/video.processor.integration-spec.ts` (3), `src/video-processing/video-processing.module.spec.ts` (1)
 - **Observations:**
-  - Se o Postgres estiver fora do ar durante as 3 tentativas e também no evento `failed`, o vídeo fica em `processing`: a falha é só registrada em log, e repetir o `complete` não reenfileira, porque o `jobId` já existe na fila. Fora do escopo do plano; exigiria uma rotina de reconciliação.
+  - Se o Postgres estiver fora do ar durante as 3 tentativas e também no evento `failed`, o vídeo fica em `processing`. Corrigido na revisão do PR: repetir o `complete` reativa o job falho. Não há recuperação automática, sem nova chamada do cliente.
 
 ### SI-03.17 — Agendar Limpeza de Uploads Abandonados
 - **Status:** completed

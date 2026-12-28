@@ -49,12 +49,15 @@ describe('VideoUploadsService', () => {
     deleteObject: jest.fn(),
   };
   const queue = { add: jest.fn() };
+  const job = { isFailed: jest.fn(), retry: jest.fn() };
   let service: VideoUploadsService;
 
   beforeEach(async () => {
     jest.resetAllMocks();
     channelsService.findByUserId.mockResolvedValue({ id: 'channel-1' });
     storage.createMultipartUpload.mockResolvedValue('upload-1');
+    queue.add.mockResolvedValue(job);
+    job.isFailed.mockResolvedValue(false);
     videosService.createDraft.mockImplementation((data: NewVideo) =>
       Promise.resolve(data),
     );
@@ -346,6 +349,16 @@ describe('VideoUploadsService', () => {
       expect(storage.completeMultipartUpload).not.toHaveBeenCalled();
       expect(videosService.transition).not.toHaveBeenCalled();
       expect(queue.add).toHaveBeenCalledTimes(1);
+      expect(job.retry).not.toHaveBeenCalled();
+    });
+
+    it('should retry the existing job when it had failed', async () => {
+      videosService.findOwned.mockResolvedValue(videoIn(PROCESSING));
+      job.isFailed.mockResolvedValue(true);
+
+      await run();
+
+      expect(job.retry).toHaveBeenCalledTimes(1);
     });
 
     it.each([READY, FAILED])(

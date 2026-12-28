@@ -1,7 +1,7 @@
 import type { S3Client } from '@aws-sdk/client-s3';
 import { getQueueToken } from '@nestjs/bullmq';
 import { Test, type TestingModule } from '@nestjs/testing';
-import type { Queue } from 'bullmq';
+import { type Queue, UnrecoverableError, Worker } from 'bullmq';
 import { type Server, type Socket, connect, createServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { DataSource, Repository } from 'typeorm';
@@ -21,6 +21,7 @@ import { createTestChannel } from '../test/factories';
 import { cleanTestBucket, createTestS3Client, putPart } from '../test/storage';
 import { UsersModule } from '../users/users.module';
 import { createVideosTestingModule } from '../test/videos-testing-module';
+import { waitUntil } from '../test/wait-until';
 import {
   Video,
   VideoProcessingStatus,
@@ -163,6 +164,17 @@ describe('VideoUploadsService (integration)', () => {
         ]);
       return { video, complete };
     };
+    /** Falha definitiva, como a de um worker que não conseguiu gravar `failed` no banco. */
+    const failJob = async (id: string) => {
+      const { host, port, prefix } = queueConfig();
+      const worker = new Worker(
+        queue.name,
+        () => Promise.reject(new UnrecoverableError('simulated')),
+        { connection: { host, port }, prefix },
+      );
+      await waitUntil(async () => (await queue.getJobState(id)) === 'failed');
+      await worker.close();
+    };
     const jobIds = async () => (await queue.getJobs()).map((job) => job.id);
     const statusOf = async (video: Video) =>
       (await videos.findOneByOrFail({ id: video.id })).processing_status;
@@ -205,6 +217,19 @@ describe('VideoUploadsService (integration)', () => {
         );
         await expect(jobIds()).resolves.toEqual([video.id]);
       }
+    });
+
+    it('should enqueue again when the job failed but the video is still processing', async () => {
+      const { video, complete } = await initiateAndSend();
+      await complete();
+      await failJob(video.id);
+
+      await complete();
+
+      const job = await queue.getJob(video.id);
+      await expect(job!.isWaiting()).resolves.toBe(true);
+      // Sem zerar, a primeira falha passageira já seria definitiva.
+      expect(job!.attemptsMade).toBe(0);
     });
 
     it('should delete an object above the limit and fail the video', async () => {
