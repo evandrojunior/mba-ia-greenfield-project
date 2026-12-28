@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 6/19 completed
+**SIs:** 7/19 completed
 
 ### SI-03.1 — Infra: Subir MinIO, Redis e FFmpeg no Compose
 - **Status:** completed
@@ -43,9 +43,11 @@
 - **Observations:** none
 
 ### SI-03.7 — Implementar Iniciação e Partes do Upload
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 28 passing
+- **Observations:**
+  - O teste unitário inclui `CHANNEL_NOT_FOUND` (usuário sem canal), que o plano não citava.
+  - Com o `VideosModule` importando o `StorageModule`, a API criou o bucket `streamtube` ao subir (critério do SI-03.3).
 
 ### SI-03.8 — Implementar Conclusão do Upload e Enfileiramento
 - **Status:** pending

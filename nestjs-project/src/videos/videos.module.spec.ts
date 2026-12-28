@@ -1,22 +1,13 @@
-import { Test } from '@nestjs/testing';
-import { TypeOrmModule, getRepositoryToken } from '@nestjs/typeorm';
-import {
-  ALL_ENTITIES,
-  createTestDataSource,
-} from '../test/create-test-data-source';
-import { Video } from './entities/video.entity';
-import { VideosModule } from './videos.module';
+import { createVideosTestingModule } from '../test/videos-testing-module';
+import { VideoUploadsService } from './video-uploads.service';
+import { VideosService } from './videos.service';
 
 describe('VideosModule', () => {
-  it('should compile and register the Video repository', async () => {
-    const module = await Test.createTestingModule({
-      imports: [
-        TypeOrmModule.forRoot(createTestDataSource(ALL_ENTITIES).options),
-        VideosModule,
-      ],
-    }).compile();
+  it('should compile and provide the video services', async () => {
+    const module = await createVideosTestingModule();
 
-    expect(module.get(getRepositoryToken(Video))).toBeDefined();
+    expect(module.get(VideosService, { strict: false })).toBeDefined();
+    expect(module.get(VideoUploadsService, { strict: false })).toBeDefined();
     await module.close();
   }, 30000);
 });
