@@ -10,6 +10,7 @@ import {
   FileTooLargeException,
   InvalidUploadPartsException,
   QueueUnavailableException,
+  VideoNotFoundException,
   VideoNotUploadingException,
 } from '../common/exceptions/domain.exception';
 import queueConfig from '../config/queue.config';
@@ -437,45 +438,77 @@ describe('VideoUploadsService (integration)', () => {
       },
     );
 
-    it('should let only one win when completing and cancelling at the same time', async () => {
-      const outcomes = new Set<string>();
-      for (let round = 0; round < 30; round++) {
-        const video = await initiate();
-        const etag = await sendPart(video, 1, 'conteudo');
-        const complete = () =>
-          service.complete(channel.user_id, video.public_id, [
-            { partNumber: 1, etag },
-          ]);
-        const cancel = async () => {
-          // Atrasos crescentes fazem o cancelamento cair em pontos diferentes da conclusão.
-          await new Promise((resolve) => setTimeout(resolve, round % 10));
-          return service.cancel(channel.user_id, video.public_id);
-        };
+    // Cada teste para um lado num ponto exato, em vez de depender de quem é mais rápido.
+    // Os spies só valem uma vez: a chamada seguinte já é a original.
+    describe('conclusão e cancelamento simultâneos', () => {
+      let videosService: VideosService;
+      let video: Video;
+      let etag: string;
 
-        const [completed, cancelled] = await Promise.allSettled([
-          complete(),
-          cancel(),
+      beforeEach(async () => {
+        videosService = module.get(VideosService, { strict: false });
+        video = await initiate();
+        etag = await sendPart(video, 1, 'conteudo');
+      });
+
+      const complete = () =>
+        service.complete(channel.user_id, video.public_id, [
+          { partNumber: 1, etag },
         ]);
+      const cancel = () => service.cancel(channel.user_id, video.public_id);
 
-        const winners = [completed, cancelled].filter(
-          (r) => r.status === 'fulfilled',
+      it('should keep the video when the completion is accepted before the removal', async () => {
+        jest
+          .spyOn(videosService, 'deleteUploading')
+          .mockImplementationOnce(async (...args) => {
+            await complete();
+            return videosService.deleteUploading(...args);
+          });
+
+        await expect(cancel()).rejects.toThrow(VideoNotUploadingException);
+
+        await expect(
+          videos.findOneByOrFail({ id: video.id }),
+        ).resolves.toMatchObject({ processing_status: 'processing' });
+        await expect(storage.getObjectSize(video.original_key)).resolves.toBe(
+          8,
         );
-        expect(winners).toHaveLength(1);
-        if (completed.status === 'fulfilled') {
-          outcomes.add('complete');
-          await expect(
-            videos.findOneByOrFail({ id: video.id }),
-          ).resolves.toMatchObject({ processing_status: 'processing' });
-          await expect(storage.getObjectSize(video.original_key)).resolves.toBe(
-            8,
-          );
-        } else {
-          outcomes.add('cancel');
-          await expectGone(video);
-        }
-      }
-      // As duas ordens precisam ter acontecido, ou o teste não exercitou a corrida.
-      expect(outcomes.size).toBe(2);
-    }, 30_000);
+      });
+
+      it('should leave nothing when the removal happens before the completion is accepted', async () => {
+        jest
+          .spyOn(videosService, 'transition')
+          .mockImplementationOnce(async (...args) => {
+            await cancel();
+            return videosService.transition(...args);
+          });
+
+        await expect(complete()).rejects.toThrow(VideoNotFoundException);
+
+        await expectGone(video);
+      });
+
+      it('should leave nothing when the object is assembled during the removal', async () => {
+        let completion: Promise<unknown> = Promise.resolve();
+        jest
+          .spyOn(storage, 'abortMultipartUpload')
+          .mockImplementationOnce(async (...args) => {
+            // A conclusão só termina depois do commit da remoção, então aqui se espera só a montagem.
+            completion = expect(complete()).rejects.toThrow(
+              VideoNotFoundException,
+            );
+            await waitUntil(
+              async () =>
+                (await storage.getObjectSize(video.original_key)) !== null,
+            );
+            return storage.abortMultipartUpload(...args);
+          });
+
+        await cancel();
+        await completion;
+
+        await expectGone(video);
+      });
+    });
   });
 });
