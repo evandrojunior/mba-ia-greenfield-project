@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 17/19 completed
+**SIs:** 18/19 completed
 
 ### SI-03.1 — Infra: Subir MinIO, Redis e FFmpeg no Compose
 - **Status:** completed
@@ -107,9 +107,10 @@
 - **Observations:** none
 
 ### SI-03.18 — Subir o Worker em Container Próprio
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 1 passing — `src/worker.module.spec.ts`; critérios de aceite conferidos com a stack no ar
+- **Observations:**
+  - `MAIL_FROM` do `.env.example` impedia o `docker compose` de ler o `.env` copiado dele; foi preciso pôr aspas para o critério do clone limpo valer.
 
 ### SI-03.19 — Atualizar Contrato OpenAPI e Documentação
 - **Status:** pending

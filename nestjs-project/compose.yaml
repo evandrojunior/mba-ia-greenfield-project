@@ -17,6 +17,24 @@ services:
       redis:
         condition: service_healthy
 
+  # Mesma imagem e código da API, em processo separado (phase-03-videos/TD-04).
+  video-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    command: npm run start:worker:dev
+    # Num clone novo, falha e recomeça até o `npm install` terminar.
+    restart: unless-stopped
+    volumes:
+      - .:/home/node/app
+    depends_on:
+      db:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
   db:
     image: postgres:17
     ports:
