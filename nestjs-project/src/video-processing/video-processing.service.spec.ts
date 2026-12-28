@@ -1,22 +1,19 @@
-import type { MediaService } from '../media/media.service';
-import type { StorageService } from '../storage/storage.service';
+import { Test } from '@nestjs/testing';
+import { MediaService } from '../media/media.service';
+import { StorageService } from '../storage/storage.service';
 import {
   type Video,
   VideoFailureReason,
   VideoProcessingStatus,
 } from '../videos/entities/video.entity';
-import type { VideosService } from '../videos/videos.service';
+import { VideosService } from '../videos/videos.service';
 import { VideoProcessingService } from './video-processing.service';
 
 describe('VideoProcessingService', () => {
   const videos = { findById: jest.fn(), transition: jest.fn() };
   const storage = { signGetObject: jest.fn(), putObject: jest.fn() };
   const media = { probe: jest.fn(), extractFrame: jest.fn() };
-  const service = new VideoProcessingService(
-    videos as unknown as VideosService,
-    storage as unknown as StorageService,
-    media as unknown as MediaService,
-  );
+  let service: VideoProcessingService;
 
   const video = {
     id: 'video-id',
@@ -24,8 +21,17 @@ describe('VideoProcessingService', () => {
     processing_status: VideoProcessingStatus.PROCESSING,
   } as Video;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.resetAllMocks();
+    const module = await Test.createTestingModule({
+      providers: [
+        VideoProcessingService,
+        { provide: VideosService, useValue: videos },
+        { provide: StorageService, useValue: storage },
+        { provide: MediaService, useValue: media },
+      ],
+    }).compile();
+    service = module.get(VideoProcessingService);
     videos.findById.mockResolvedValue(video);
     storage.signGetObject.mockResolvedValue('http://internal/original');
     media.probe.mockResolvedValue({ durationSeconds: 5 });

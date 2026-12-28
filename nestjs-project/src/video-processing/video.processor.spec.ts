@@ -1,16 +1,15 @@
 import { Logger } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
 import { type Job, UnrecoverableError } from 'bullmq';
 import { InvalidMediaError } from '../media/media.errors';
 import { VideoFailureReason } from '../videos/entities/video.entity';
 import type { ProcessVideoJobData } from '../videos/video-uploads.service';
-import type { VideoProcessingService } from './video-processing.service';
+import { VideoProcessingService } from './video-processing.service';
 import { VideoProcessor } from './video.processor';
 
 describe('VideoProcessor', () => {
   const service = { process: jest.fn(), markFailed: jest.fn() };
-  const processor = new VideoProcessor(
-    service as unknown as VideoProcessingService,
-  );
+  let processor: VideoProcessor;
 
   const createJob = (finishedOn?: number) =>
     ({
@@ -27,8 +26,15 @@ describe('VideoProcessor', () => {
       (error: Error) => error,
     );
 
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.resetAllMocks();
+    const module = await Test.createTestingModule({
+      providers: [
+        VideoProcessor,
+        { provide: VideoProcessingService, useValue: service },
+      ],
+    }).compile();
+    processor = module.get(VideoProcessor);
     jest.spyOn(Logger.prototype, 'warn').mockImplementation();
     jest.spyOn(Logger.prototype, 'error').mockImplementation();
   });

@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
+import { Test } from '@nestjs/testing';
 import { InvalidMediaError } from './media.errors';
 import { MediaService } from './media.service';
 
@@ -71,10 +72,14 @@ async function captureError(promise: Promise<unknown>): Promise<Error> {
 }
 
 describe('MediaService', () => {
-  const service = new MediaService();
+  let service: MediaService;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.mocked(spawn).mockReset();
+    const module = await Test.createTestingModule({
+      providers: [MediaService],
+    }).compile();
+    service = module.get(MediaService);
   });
 
   describe('probe', () => {
