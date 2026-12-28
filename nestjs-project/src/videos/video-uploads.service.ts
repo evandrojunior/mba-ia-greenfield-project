@@ -263,14 +263,17 @@ export class VideoUploadsService {
       await Promise.race([
         this.addProcessingJob(videoId),
         // Se o Redis nunca esteve no ar, `add` espera a primeira conexão sem falhar.
-        delay(ENQUEUE_TIMEOUT_MS, undefined, { ref: false }).then(() => {
-          throw new Error('Timed out waiting for the queue');
-        }),
+        this.failAfterEnqueueTimeout(),
       ]);
     } catch (error) {
       this.logger.error(`Could not enqueue video ${videoId}`, error);
       throw new QueueUnavailableException();
     }
+  }
+
+  private async failAfterEnqueueTimeout(): Promise<never> {
+    await delay(ENQUEUE_TIMEOUT_MS, undefined, { ref: false });
+    throw new Error('Timed out waiting for the queue');
   }
 
   private async addProcessingJob(videoId: string): Promise<void> {
