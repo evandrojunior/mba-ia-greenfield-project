@@ -68,7 +68,7 @@ docker compose down
 npm run start:dev                        # Dev server with hot-reload
 npm run build                            # Compile to dist/
 npm run start:prod                       # Run compiled build
-npm run start:worker:dev                 # Video worker (already the command of the video-worker container)
+npm run start:worker:dev                 # Video worker (the video-worker container runs the same entrypoint directly under node, so it receives SIGTERM and finishes the running job)
 npm run start:worker:prod                # Run compiled worker
 npm run openapi:export                   # Regenerate openapi.json (required after changing an endpoint or DTO)
 

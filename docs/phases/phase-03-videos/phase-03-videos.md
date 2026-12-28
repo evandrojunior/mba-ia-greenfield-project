@@ -535,7 +535,7 @@ Entregar no backend o upload de vídeos de até 10GB direto para o object storag
 1. Criar `src/worker.module.ts` — importa `CoreModule`, `UsersModule` (a relação de `Channel` exige `User` registrado) e `VideoProcessingModule` (per `phase-03-videos/TD-04`)
 2. Criar `src/worker.ts` — `NestFactory.createApplicationContext(WorkerModule)` com shutdown hooks, sem porta HTTP (per `phase-03-videos/TD-04`)
 3. Acrescentar os scripts `start:worker:dev` (via `ts-node`, porque dois `nest --watch` com `deleteOutDir` apagariam o `dist` um do outro) e `start:worker:prod` ao `package.json`
-4. Criar o serviço `video-worker` em `nestjs-project/compose.yaml` — mesma imagem e volume da API, comando `npm run start:worker:dev`, dependente de `db`, `minio` e `redis` saudáveis, com `restart: unless-stopped` para aguardar o primeiro `npm install` (per `phase-03-videos/TD-04`)
+4. Criar o serviço `video-worker` em `nestjs-project/compose.yaml` — mesma imagem e volume da API, comando `node -r ts-node/register …` (sem `npm run`, para o SIGTERM chegar ao worker e o job em andamento terminar), `init: true` e `stop_grace_period: 6m`, dependente de `db`, `minio` e `redis` saudáveis, com `restart: unless-stopped` para aguardar o primeiro `npm install` (per `phase-03-videos/TD-04`)
 5. Alterar `scripts/up.sh` — reiniciar `video-worker` depois do `npm install` e das migrations e falhar se ele não ficar no ar
 
 **Tests:**

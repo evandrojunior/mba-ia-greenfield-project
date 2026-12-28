@@ -22,9 +22,15 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.dev
-    command: npm run start:worker:dev
+    # Direto no Node: com `npm run`, o `sh` intermediário morre com o SIGTERM e leva o worker junto.
+    command: node -r ts-node/register -r tsconfig-paths/register src/worker.ts
+    # Sem `init`, o Node seria o PID 1 e ignoraria um SIGTERM recebido durante a inicialização.
+    init: true
     # Num clone novo, falha e recomeça até o `npm install` terminar.
     restart: unless-stopped
+    # O job em andamento termina antes de o processo sair. Cobre os limites do `MediaService`
+    # (60 s de probe + 2 × 120 s de frame), com 1 min para storage e banco.
+    stop_grace_period: 6m
     volumes:
       - .:/home/node/app
     depends_on:

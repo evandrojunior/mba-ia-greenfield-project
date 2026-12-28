@@ -47,7 +47,7 @@ $ npm run start:dev
 # production mode
 $ npm run start:prod
 
-# video worker (o container video-worker já roda o primeiro)
+# video worker (o container video-worker já roda o equivalente ao primeiro)
 $ npm run start:worker:dev
 $ npm run start:worker:prod
 
