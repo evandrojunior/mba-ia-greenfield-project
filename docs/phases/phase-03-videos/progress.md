@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 5/19 completed
+**SIs:** 6/19 completed
 
 ### SI-03.1 — Infra: Subir MinIO, Redis e FFmpeg no Compose
 - **Status:** completed
@@ -38,8 +38,8 @@
   - `ChannelsService.createChannel` repete o insert dentro da mesma transação sem SAVEPOINT; numa colisão concorrente real o Postgres aborta a transação e a repetição falha. É anterior a esta fase e fica como tarefa separada.
 
 ### SI-03.6 — Suportar Autenticação Opcional no JwtAuthGuard
-- **Status:** pending
-- **Tests:** —
+- **Status:** completed
+- **Tests:** 10 passing
 - **Observations:** none
 
 ### SI-03.7 — Implementar Iniciação e Partes do Upload

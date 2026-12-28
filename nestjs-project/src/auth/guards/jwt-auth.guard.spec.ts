@@ -2,6 +2,7 @@ import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
+import { IS_OPTIONAL_AUTH_KEY } from '../decorators/optional-auth.decorator';
 import { JwtAuthGuard } from './jwt-auth.guard';
 
 const TEST_SECRET = 'test-secret';
@@ -43,7 +44,7 @@ describe('JwtAuthGuard', () => {
   });
 
   beforeEach(() => {
-    mockReflector.getAllAndOverride.mockReturnValue(false);
+    mockReflector.getAllAndOverride.mockReset().mockReturnValue(false);
   });
 
   it('bypasses guard on @Public() routes', async () => {
@@ -76,6 +77,45 @@ describe('JwtAuthGuard', () => {
       headers: { authorization: 'Bearer not-a-valid-jwt' },
     });
     await expect(guard.canActivate(ctx)).rejects.toThrow(UnauthorizedException);
+  });
+
+  describe('@OptionalAuth() routes', () => {
+    beforeEach(() => {
+      mockReflector.getAllAndOverride.mockImplementation(
+        (key: string) => key === IS_OPTIONAL_AUTH_KEY,
+      );
+    });
+
+    it('lets anonymous calls through without a user', async () => {
+      const request: Record<string, unknown> = { headers: {} };
+
+      await expect(guard.canActivate(makeContext(request))).resolves.toBe(true);
+      expect(request.user).toBeUndefined();
+    });
+
+    it('identifies the user when the token is valid', async () => {
+      const token = jwtService.sign({ sub: 'user-1', email: 'a@example.com' });
+      const request: Record<string, unknown> = {
+        headers: { authorization: `Bearer ${token}` },
+      };
+
+      await expect(guard.canActivate(makeContext(request))).resolves.toBe(true);
+      expect(request.user).toMatchObject({ sub: 'user-1' });
+    });
+
+    it.each([
+      ['expired', () => jwtService.sign({ sub: 'u' }, { expiresIn: -60 })],
+      ['malformed', () => 'not-a-valid-jwt'],
+      ['empty', () => ''],
+    ])('rejects an %s token instead of going anonymous', async (_c, token) => {
+      const ctx = makeContext({
+        headers: { authorization: `Bearer ${token()}` },
+      });
+
+      await expect(guard.canActivate(ctx)).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
   });
 
   it('throws UnauthorizedException on expired JWT', async () => {
