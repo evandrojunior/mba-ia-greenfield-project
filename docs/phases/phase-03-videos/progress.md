@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 16/19 completed
+**SIs:** 17/19 completed
 
 ### SI-03.1 — Infra: Subir MinIO, Redis e FFmpeg no Compose
 - **Status:** completed
@@ -102,8 +102,8 @@
   - Se o Postgres estiver fora do ar durante as 3 tentativas e também no evento `failed`, o vídeo fica em `processing`: a falha é só registrada em log, e repetir o `complete` não reenfileira, porque o `jobId` já existe na fila. Fora do escopo do plano; exigiria uma rotina de reconciliação.
 
 ### SI-03.17 — Agendar Limpeza de Uploads Abandonados
-- **Status:** pending
-- **Tests:** —
+- **Status:** completed
+- **Tests:** 4 passing — `src/video-processing/upload-cleanup.processor.integration-spec.ts` (2), `src/video-processing/upload-cleanup.scheduler.integration-spec.ts` (2)
 - **Observations:** none
 
 ### SI-03.18 — Subir o Worker em Container Próprio
