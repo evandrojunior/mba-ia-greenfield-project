@@ -20,6 +20,9 @@ export const MEDIA_URL_EXPIRATION_SECONDS = 3600;
 export const UPLOAD_EXPIRATION_MS = 24 * 60 * 60 * 1000;
 export const UPLOAD_CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
 
+/** Limite de espera pela fila dentro de uma requisição HTTP. */
+export const ENQUEUE_TIMEOUT_MS = 5000;
+
 export const VIDEO_QUEUES = {
   PROCESSING: 'video-processing',
   UPLOAD_CLEANUP: 'upload-cleanup',

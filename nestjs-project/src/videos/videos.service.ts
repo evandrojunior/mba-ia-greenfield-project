@@ -3,7 +3,11 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { isPgUniqueViolationOnColumn } from '../common/database/pg-errors.util';
 import { VideoNotFoundException } from '../common/exceptions/domain.exception';
-import { Video, VideoPublicationStatus } from './entities/video.entity';
+import {
+  Video,
+  VideoProcessingStatus,
+  VideoPublicationStatus,
+} from './entities/video.entity';
 import { generatePublicId } from './public-id.util';
 
 const PUBLIC_ID_COLUMN = 'public_id';
@@ -18,6 +22,23 @@ export type NewVideo = Pick<
   | 'original_key'
   | 'upload_id'
 >;
+
+/** O que muda junto com o estado. `publication_status` fica de fora: não é do processamento. */
+export type VideoTransition = Pick<Video, 'processing_status'> &
+  Partial<
+    Pick<
+      Video,
+      | 'failure_reason'
+      | 'thumbnail_key'
+      | 'duration_seconds'
+      | 'width'
+      | 'height'
+      | 'video_codec'
+      | 'audio_codec'
+      | 'bitrate'
+      | 'size_bytes'
+    >
+  >;
 
 @Injectable()
 export class VideosService {
@@ -63,6 +84,23 @@ export class VideosService {
       throw new VideoNotFoundException();
     }
     return video;
+  }
+
+  async findById(id: string): Promise<Video | null> {
+    return this.videos.findOneBy({ id });
+  }
+
+  /** Muda o estado só se o vídeo ainda está em `from`; `false` indica que outro ator venceu a corrida. */
+  async transition(
+    id: string,
+    from: VideoProcessingStatus,
+    changes: VideoTransition,
+  ): Promise<boolean> {
+    const { affected } = await this.videos.update(
+      { id, processing_status: from },
+      changes,
+    );
+    return affected === 1;
   }
 
   private async findWithChannel(publicId: string): Promise<Video | null> {

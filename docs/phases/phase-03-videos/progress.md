@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 7/19 completed
+**SIs:** 8/19 completed
 
 ### SI-03.1 — Infra: Subir MinIO, Redis e FFmpeg no Compose
 - **Status:** completed
@@ -50,9 +50,11 @@
   - Com o `VideosModule` importando o `StorageModule`, a API criou o bucket `streamtube` ao subir (critério do SI-03.3).
 
 ### SI-03.8 — Implementar Conclusão do Upload e Enfileiramento
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 46 passing (total dos dois arquivos de VideoUploadsService)
+- **Observations:**
+  - `enableOfflineQueue: false` só falha rápido se o Redis já esteve no ar; se a API sobe com ele fora, o `add` espera sem fim. O enfileiramento ganhou um limite de 5 s para também virar `QUEUE_UNAVAILABLE`.
+  - A queda da fila é testada com o Redis real atrás de um proxy TCP derrubado no meio do teste.
 
 ### SI-03.9 — Implementar Cancelamento e Expiração de Uploads
 - **Status:** pending

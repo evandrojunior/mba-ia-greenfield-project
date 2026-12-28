@@ -1,17 +1,39 @@
+import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, Logger } from '@nestjs/common';
+import type { Queue } from 'bullmq';
 import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import { ChannelsService } from '../channels/channels.service';
 import {
   ChannelNotFoundException,
+  FileTooLargeException,
+  InvalidUploadPartsException,
+  QueueUnavailableException,
   UploadExpiredException,
+  VideoNotFoundException,
   VideoNotUploadingException,
 } from '../common/exceptions/domain.exception';
-import { StorageUploadNotFoundError } from '../storage/storage.errors';
-import { StorageService, type StoredPart } from '../storage/storage.service';
-import { Video, VideoProcessingStatus } from './entities/video.entity';
 import {
+  StorageInvalidPartsError,
+  StorageUploadNotFoundError,
+} from '../storage/storage.errors';
+import {
+  type CompletedPart,
+  StorageService,
+  type StoredPart,
+} from '../storage/storage.service';
+import {
+  Video,
+  VideoFailureReason,
+  VideoProcessingStatus,
+} from './entities/video.entity';
+import {
+  ENQUEUE_TIMEOUT_MS,
+  MAX_VIDEO_SIZE_BYTES,
   PART_URL_EXPIRATION_SECONDS,
   UPLOAD_PART_SIZE_BYTES,
+  VIDEO_JOBS,
+  VIDEO_QUEUES,
 } from './videos.constants';
 import { VideosService } from './videos.service';
 
@@ -32,6 +54,10 @@ export interface SignedPart {
   url: string;
 }
 
+export interface ProcessVideoJobData {
+  videoId: string;
+}
+
 /** Vídeo em `uploading`: nesse estado o multipart sempre existe. */
 type UploadingVideo = Video & { upload_id: string };
 
@@ -43,6 +69,8 @@ export class VideoUploadsService {
     private readonly videosService: VideosService,
     private readonly channelsService: ChannelsService,
     private readonly storage: StorageService,
+    @InjectQueue(VIDEO_QUEUES.PROCESSING)
+    private readonly processingQueue: Queue<ProcessVideoJobData>,
   ) {}
 
   async initiate(
@@ -109,6 +137,104 @@ export class VideoUploadsService {
         throw new UploadExpiredException();
       }
       throw error;
+    }
+  }
+
+  /** Repetir a chamada é seguro: montagem, transição e enfileiramento são idempotentes. */
+  async complete(
+    userId: string,
+    publicId: string,
+    parts: CompletedPart[],
+  ): Promise<Video> {
+    let video = await this.videosService.findOwned(publicId, userId);
+    if (video.processing_status === VideoProcessingStatus.UPLOADING) {
+      video = await this.finishUpload(video as UploadingVideo, parts);
+    }
+    if (video.processing_status !== VideoProcessingStatus.PROCESSING) {
+      throw new VideoNotUploadingException();
+    }
+    await this.enqueueProcessing(video.id);
+    return video;
+  }
+
+  private async finishUpload(
+    video: UploadingVideo,
+    parts: CompletedPart[],
+  ): Promise<Video> {
+    await this.assemble(video, parts);
+
+    const size = await this.storage.getObjectSize(video.original_key);
+    if (size === null) {
+      throw new UploadExpiredException();
+    }
+    if (size > MAX_VIDEO_SIZE_BYTES) {
+      await this.storage.deleteObject(video.original_key);
+      await this.videosService.transition(
+        video.id,
+        VideoProcessingStatus.UPLOADING,
+        {
+          processing_status: VideoProcessingStatus.FAILED,
+          failure_reason: VideoFailureReason.FILE_TOO_LARGE,
+        },
+      );
+      throw new FileTooLargeException();
+    }
+
+    await this.videosService.transition(
+      video.id,
+      VideoProcessingStatus.UPLOADING,
+      { processing_status: VideoProcessingStatus.PROCESSING },
+    );
+    // Se a transição não ocorreu, outro ator venceu a corrida: vale o estado atual do banco.
+    const current = await this.videosService.findById(video.id);
+    if (!current) {
+      // Cancelado ou expirado durante a montagem: o objeto recém-montado ficaria órfão.
+      await this.storage.deleteObject(video.original_key);
+      throw new VideoNotFoundException();
+    }
+    return current;
+  }
+
+  private async assemble(
+    video: UploadingVideo,
+    parts: CompletedPart[],
+  ): Promise<void> {
+    try {
+      await this.storage.completeMultipartUpload(
+        video.original_key,
+        video.upload_id,
+        parts,
+      );
+    } catch (error) {
+      if (error instanceof StorageInvalidPartsError) {
+        throw new InvalidUploadPartsException();
+      }
+      // Sem multipart, ou uma chamada anterior já montou o objeto, ou o upload expirou:
+      // quem decide é a existência do objeto, conferida em seguida.
+      if (!(error instanceof StorageUploadNotFoundError)) throw error;
+    }
+  }
+
+  private async enqueueProcessing(videoId: string): Promise<void> {
+    try {
+      await Promise.race([
+        this.processingQueue.add(
+          VIDEO_JOBS.PROCESS,
+          { videoId },
+          {
+            jobId: videoId,
+            attempts: 3,
+            backoff: { type: 'exponential', delay: 30_000 },
+          },
+        ),
+        // Se o Redis nunca esteve no ar, `add` espera a primeira conexão sem falhar.
+        delay(ENQUEUE_TIMEOUT_MS, undefined, { ref: false }).then(() => {
+          throw new Error('Timed out waiting for the queue');
+        }),
+      ]);
+    } catch (error) {
+      this.logger.error(`Could not enqueue video ${videoId}`, error);
+      throw new QueueUnavailableException();
     }
   }
 

@@ -1,13 +1,25 @@
 import type { S3Client } from '@aws-sdk/client-s3';
-import type { TestingModule } from '@nestjs/testing';
+import { getQueueToken } from '@nestjs/bullmq';
+import { Test, type TestingModule } from '@nestjs/testing';
+import type { Queue } from 'bullmq';
+import { type Server, type Socket, connect, createServer } from 'node:net';
+import type { AddressInfo } from 'node:net';
 import { DataSource, Repository } from 'typeorm';
 import { Channel } from '../channels/entities/channel.entity';
-import { VideoNotUploadingException } from '../common/exceptions/domain.exception';
+import {
+  FileTooLargeException,
+  InvalidUploadPartsException,
+  QueueUnavailableException,
+  VideoNotUploadingException,
+} from '../common/exceptions/domain.exception';
+import queueConfig from '../config/queue.config';
+import { CoreModule } from '../core/core.module';
 import { StorageUploadNotFoundError } from '../storage/storage.errors';
 import { StorageService } from '../storage/storage.service';
 import { cleanAllTables } from '../test/create-test-data-source';
 import { createTestChannel } from '../test/factories';
 import { cleanTestBucket, createTestS3Client, putPart } from '../test/storage';
+import { UsersModule } from '../users/users.module';
 import { createVideosTestingModule } from '../test/videos-testing-module';
 import {
   Video,
@@ -15,6 +27,7 @@ import {
   VideoPublicationStatus,
 } from './entities/video.entity';
 import { VideoUploadsService } from './video-uploads.service';
+import { VideosModule } from './videos.module';
 import { VideosService } from './videos.service';
 
 describe('VideoUploadsService (integration)', () => {
@@ -23,6 +36,7 @@ describe('VideoUploadsService (integration)', () => {
   let videos: Repository<Video>;
   let service: VideoUploadsService;
   let storage: StorageService;
+  let queue: Queue;
   let s3: S3Client;
   let channel: Channel;
 
@@ -32,11 +46,15 @@ describe('VideoUploadsService (integration)', () => {
     videos = dataSource.getRepository(Video);
     service = module.get(VideoUploadsService, { strict: false });
     storage = module.get(StorageService, { strict: false });
+    queue = module.get<Queue>(getQueueToken('video-processing'), {
+      strict: false,
+    });
     s3 = createTestS3Client();
   }, 30000);
 
   beforeEach(async () => {
     await cleanAllTables(dataSource);
+    await queue.obliterate({ force: true });
     channel = await createTestChannel(dataSource);
   });
 
@@ -47,6 +65,7 @@ describe('VideoUploadsService (integration)', () => {
   afterAll(async () => {
     await cleanAllTables(dataSource);
     await cleanTestBucket(s3);
+    await queue.obliterate({ force: true });
     s3.destroy();
     await module.close();
   });
@@ -131,6 +150,175 @@ describe('VideoUploadsService (integration)', () => {
       await expect(
         service.signParts(channel.user_id, video.public_id, [1]),
       ).rejects.toThrow(VideoNotUploadingException);
+    });
+  });
+
+  describe('conclusão', () => {
+    const initiateAndSend = async () => {
+      const video = await initiate();
+      const etag = await sendPart(video, 1, 'conteudo');
+      const complete = (target = service) =>
+        target.complete(channel.user_id, video.public_id, [
+          { partNumber: 1, etag },
+        ]);
+      return { video, complete };
+    };
+    const jobIds = async () => (await queue.getJobs()).map((job) => job.id);
+    const statusOf = async (video: Video) =>
+      (await videos.findOneByOrFail({ id: video.id })).processing_status;
+
+    it('should move the video to processing and create the job', async () => {
+      const { video, complete } = await initiateAndSend();
+
+      const result = await complete();
+
+      expect(result.processing_status).toBe(VideoProcessingStatus.PROCESSING);
+      await expect(statusOf(video)).resolves.toBe('processing');
+      await expect(storage.getObjectSize(video.original_key)).resolves.toBe(8);
+      const [job] = await queue.getJobs();
+      expect(job).toMatchObject({
+        name: 'process',
+        id: video.id,
+        data: { videoId: video.id },
+        opts: { attempts: 3, backoff: { type: 'exponential', delay: 30_000 } },
+      });
+    });
+
+    it('should create a single job when repeated', async () => {
+      const { video, complete } = await initiateAndSend();
+
+      await complete();
+      await complete();
+
+      await expect(jobIds()).resolves.toEqual([video.id]);
+    });
+
+    it('should create a single job when called concurrently', async () => {
+      for (let round = 0; round < 10; round++) {
+        await queue.obliterate({ force: true });
+        const { video, complete } = await initiateAndSend();
+
+        const results = await Promise.all([complete(), complete(), complete()]);
+
+        expect(results.map((r) => r.processing_status)).toEqual(
+          Array(3).fill('processing'),
+        );
+        await expect(jobIds()).resolves.toEqual([video.id]);
+      }
+    });
+
+    it('should delete an object above the limit and fail the video', async () => {
+      const { video, complete } = await initiateAndSend();
+      jest
+        .spyOn(storage, 'getObjectSize')
+        .mockResolvedValueOnce(10_737_418_241);
+
+      await expect(complete()).rejects.toThrow(FileTooLargeException);
+
+      await expect(
+        videos.findOneByOrFail({ id: video.id }),
+      ).resolves.toMatchObject({
+        processing_status: 'failed',
+        failure_reason: 'FILE_TOO_LARGE',
+      });
+      await expect(
+        storage.getObjectSize(video.original_key),
+      ).resolves.toBeNull();
+      await expect(jobIds()).resolves.toEqual([]);
+    });
+
+    it('should keep the video uploading when an etag diverges', async () => {
+      const { video } = await initiateAndSend();
+
+      await expect(
+        service.complete(channel.user_id, video.public_id, [
+          { partNumber: 1, etag: '"00000000000000000000000000000000"' },
+        ]),
+      ).rejects.toThrow(InvalidUploadPartsException);
+
+      await expect(statusOf(video)).resolves.toBe('uploading');
+      await expect(jobIds()).resolves.toEqual([]);
+    });
+
+    describe('com a fila fora do ar', () => {
+      const { host, port } = queueConfig();
+      const sockets = new Set<Socket>();
+      let proxy: Server;
+      let proxyPort: number;
+      let behindProxy: TestingModule;
+
+      // Redis real atrás de um proxy TCP, para derrubar e devolver a conexão no meio do teste.
+      const startProxy = async (listenPort: number) => {
+        proxy = createServer((client) => {
+          const upstream = connect(port, host);
+          for (const socket of [client, upstream]) {
+            sockets.add(socket);
+            socket.on('error', () => undefined);
+            socket.on('close', () => sockets.delete(socket));
+          }
+          client.pipe(upstream).pipe(client);
+        });
+        await new Promise<void>((resolve) =>
+          proxy.listen(listenPort, '127.0.0.1', resolve),
+        );
+        proxyPort = (proxy.address() as AddressInfo).port;
+      };
+      const stopProxy = async () => {
+        const closed = new Promise((resolve) => proxy.close(resolve));
+        sockets.forEach((socket) => socket.destroy());
+        await closed;
+      };
+
+      beforeEach(async () => {
+        await startProxy(0);
+        behindProxy = await Test.createTestingModule({
+          imports: [CoreModule, UsersModule, VideosModule],
+        })
+          .overrideProvider(queueConfig.KEY)
+          .useValue({ ...queueConfig(), host: '127.0.0.1', port: proxyPort })
+          .compile();
+        behindProxy.useLogger(false);
+        await behindProxy.init();
+        // Sem ouvinte, o BullMQ escreve cada falha de reconexão no console.
+        behindProxy
+          .get<Queue>(getQueueToken('video-processing'), { strict: false })
+          .on('error', () => undefined);
+      }, 30000);
+
+      afterEach(async () => {
+        await behindProxy.close();
+        await stopProxy();
+      });
+
+      it('should fail with QUEUE_UNAVAILABLE and enqueue when repeated after the queue is back', async () => {
+        const target = behindProxy.get(VideoUploadsService, { strict: false });
+        const targetQueue = behindProxy.get<Queue>(
+          getQueueToken('video-processing'),
+          { strict: false },
+        );
+        await targetQueue.waitUntilReady();
+        const { video, complete } = await initiateAndSend();
+        await stopProxy();
+
+        await expect(complete(target)).rejects.toThrow(
+          QueueUnavailableException,
+        );
+        await expect(statusOf(video)).resolves.toBe('processing');
+        await expect(jobIds()).resolves.toEqual([]);
+
+        await startProxy(proxyPort);
+        let attempts = 0;
+        for (;;) {
+          try {
+            await complete(target);
+            break;
+          } catch (error) {
+            if (++attempts > 50) throw error;
+            await new Promise((resolve) => setTimeout(resolve, 100));
+          }
+        }
+        await expect(jobIds()).resolves.toEqual([video.id]);
+      }, 30000);
     });
   });
 });
