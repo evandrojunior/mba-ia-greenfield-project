@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 12/19 completed
+**SIs:** 13/19 completed
 
 ### SI-03.1 — Infra: Subir MinIO, Redis e FFmpeg no Compose
 - **Status:** completed
@@ -81,8 +81,8 @@
   - O Nest deixa de registrar o parser global se encontra outro middleware chamado `jsonParser`; o parser da rota fica dentro de uma função com outro nome, senão todas as demais rotas perdem o corpo.
 
 ### SI-03.13 — Implementar VideoDeliveryService
-- **Status:** pending
-- **Tests:** —
+- **Status:** completed
+- **Tests:** 23 passing
 - **Observations:** none
 
 ### SI-03.14 — Expor Endpoints de Consulta e Entrega
