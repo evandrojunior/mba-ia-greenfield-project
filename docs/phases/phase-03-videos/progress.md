@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 14/19 completed
+**SIs:** 15/19 completed
 
 ### SI-03.1 — Infra: Subir MinIO, Redis e FFmpeg no Compose
 - **Status:** completed
@@ -91,8 +91,8 @@
 - **Observations:** none
 
 ### SI-03.15 — Implementar MediaService com FFmpeg
-- **Status:** pending
-- **Tests:** —
+- **Status:** completed
+- **Tests:** 39 passing — `src/media/media.service.spec.ts` (24), `src/media/media.service.integration-spec.ts` (14), `src/media/media.module.spec.ts` (1)
 - **Observations:** none
 
 ### SI-03.16 — Implementar Processamento do Vídeo
