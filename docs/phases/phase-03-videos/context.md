@@ -3,7 +3,8 @@ kind: phase
 name: phase-03-videos
 sources_mtime:
   docs/project-plan.md: "2026-12-14T11:09:18-03:00"
-  docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-28T10:09:16-03:00"
+  docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-28T10:53:33-03:00"
+  docs/phases/phase-03-videos/library-refs.md: "2026-12-28T10:55:02-03:00"
   docs/decisions/technical-decisions-openapi-docs-nestjs.md: "2026-12-16T16:01:05-03:00"
   docs/decisions/technical-decisions-next-frontend-openapi-typing.md: "2026-12-16T16:01:05-03:00"
   docs/phases/phase-01-configuracao-base/context.md: "2026-12-16T16:01:05-03:00"
@@ -53,13 +54,18 @@ sources_mtime:
 |-----|--------|-------|-------|--------|----------|-----------|
 | phase-03-videos/TD-01 | phase | Backend | Object storage backend | decided | A (MinIO) | @aws-sdk/client-s3 |
 | phase-03-videos/TD-02 | phase | Cross-layer | Upload protocol and draft pre-registration flow | decided | A (S3 multipart com URLs presignadas) | @aws-sdk/client-s3, @aws-sdk/s3-request-presigner |
+|     └─ Last revision: 2026-12-28 — Aceita só MP4, WebM e MOV, com limite de 10 × 2³⁰ bytes | | | | | | |
 | phase-03-videos/TD-03 | phase | Backend | Queue backend for background jobs | decided | A (BullMQ + Redis) | @nestjs/bullmq@^11.0.5, bullmq, ioredis |
 | phase-03-videos/TD-04 | phase | Repo-wide | Worker topology and FFmpeg packaging | decided | A (segundo entrypoint do `nestjs-project`, container próprio) | — |
 | phase-03-videos/TD-05 | phase | Cross-layer | Video state model (publication vs. processing) | decided | B (dois eixos: `processing_status` + `publication_status`) | — |
+|     └─ Last revision: 2026-12-28 — Nasce `uploading`; cancelamento e limpeza de uploads com mais de 24h | | | | | | |
 | phase-03-videos/TD-06 | phase | Cross-layer | Public video ID / unique URL scheme | decided | A (ID aleatório curto: `crypto.randomBytes(8)` em base64url, 11 caracteres, coluna `public_id` única ao lado da PK UUID, retry em colisão) | — |
 | phase-03-videos/TD-07 | phase | Cross-layer | Video delivery — streaming and download | decided | A (URL presignada de GET emitida pela API) | @aws-sdk/client-s3, @aws-sdk/s3-request-presigner |
+|     └─ Last revision: 2026-12-28 — Rascunho só para o dono (404 aos demais); `published` é público | | | | | | |
 | phase-03-videos/TD-08 | phase | Backend | Processing failure policy | decided | A (até 3 tentativas com backoff exponencial, depois `failed` com motivo; falha permanente não repete) | — |
+|     └─ Last revision: 2026-12-28 — Exceção: objeto acima do limite é apagado no `complete` | | | | | | |
 | phase-03-videos/TD-09 | phase | Backend | Metadata extraction and thumbnail generation | decided | A (`ffprobe`/`ffmpeg` lendo por URL presignada interna, chamados via `child_process.spawn`) | — |
+|     └─ Last revision: 2026-12-28 — Colunas de metadados definidas; thumbnail a 10% da duração | | | | | | |
 | phase-03-videos/TD-10 | phase | Backend | Bucket and object key layout | decided | A (um bucket privado, `videos/{id}/original` e `videos/{id}/thumbnail.jpg`) | — |
 
 _Source files:_
@@ -92,6 +98,10 @@ _Source files:_
 **Recommendation:** única que respeita o Strict BFF sem proxiar 10GB e mantém API/BFF fora do caminho dos bytes; o custo é o endpoint de assinatura e CORS, ambos pequenos e testáveis.
 **Libraries:** @aws-sdk/client-s3, @aws-sdk/s3-request-presigner
 
+**Revisions:**
+
+- 2026-12-28 — Aceita só MP4, WebM e MOV, com limite de 10 × 2³⁰ bytes. A iniciação valida o formato e o tamanho declarados; o `complete` confere o tamanho real no storage e, se exceder o limite, apaga o objeto e marca o vídeo como `failed` com motivo, sem enfileirar o processamento. O `ffprobe` confirma no worker que o conteúdo é um vídeo num desses formatos; se não for, é falha permanente (TD-08). _Rationale:_ os bytes não passam pela API, então o que o cliente declara não basta para impor o limite; a lista fechada reduz o risco de aceitar arquivo que o navegador não reproduz (MOV ainda pode não tocar em todos, pois não há transcodificação).
+
 ### phase-03-videos/TD-03
 
 **Recommendation:** a fila sobe como serviço próprio no Compose, atendendo o enunciado sem depender de interpretação, com integração oficial no NestJS e retry/backoff prontos. O custo é um container a mais e a perda do enfileiramento transacional: o job só é enfileirado depois do commit, com `jobId` igual ao ID do vídeo (o BullMQ ignora um `add` com ID já existente), e repetir o `complete` reenfileira sem duplicar. Sem a restrição do enunciado, a recomendação seria a Option B (pg-boss), por dispensar infraestrutura nova.
@@ -107,6 +117,10 @@ _Source files:_
 **Recommendation:** a Fase 04 já exige publicação independente do processamento, e o worker atualiza apenas `processing_status`, sem pisar na decisão do usuário. Correspondência com o ciclo pedido no enunciado: rascunho = `publication_status: draft` desde a iniciação; processando = `processing_status: processing`, a partir do `complete`; pronto = `ready`; erro = `failed` (política em TD-08).
 **Libraries:** —
 
+**Revisions:**
+
+- 2026-12-28 — O vídeo nasce com `processing_status: uploading`, porque o registro e o multipart são criados na mesma iniciação; o valor `pending`, citado na Option B, não é usado. O dono pode cancelar um upload em `uploading`: o multipart é abortado e o rascunho é removido. Um job periódico faz o mesmo com uploads iniciados há mais de 24h, mesma janela de expiração do storage (TD-01). Cancelamento e limpeza só agem sobre vídeos em `uploading`, com transição atômica no banco, para não remover um vídeo cujo `complete` já foi aceito. _Rationale:_ sem isso, o upload abandonado deixaria no banco um rascunho que não pode mais ser retomado.
+
 ### phase-03-videos/TD-06
 
 **Recommendation:** gerando o ID com `crypto.randomBytes` em base64url (sem dependência, resolve o ESM) — curto, não enumerável e com unicidade garantida pelo índice único.
@@ -117,15 +131,27 @@ _Source files:_
 **Recommendation:** única que combina Range nativo, bytes fora da API e controle de visibilidade; a expiração é mitigada com TTL de ~1h e renovação no frontend (Fase 05).
 **Libraries:** @aws-sdk/client-s3, @aws-sdk/s3-request-presigner
 
+**Revisions:**
+
+- 2026-12-28 — Regra de acesso, igual para streaming, download e thumbnail: vídeo em `draft` só para o dono, e os demais (inclusive anônimos) recebem 404, sem revelar que ele existe; vídeo `published` para qualquer pessoa, sem login. Quem tem acesso a um vídeo que não está `ready` recebe 409. A ação de publicar continua na Fase 04; nesta fase os testes criam o estado `published` direto no banco. _Rationale:_ a regra definitiva entra agora e a Fase 04 não precisa mudar a rota.
+
 ### phase-03-videos/TD-08
 
 **Recommendation:** cobre as falhas transitórias com o que a fila já oferece, sem criar endpoint fora do escopo. O arquivo original é mantido no storage quando o vídeo termina em `failed`, o que permite adicionar a Option B depois.
 **Libraries:** —
 
+**Revisions:**
+
+- 2026-12-28 — Exceção à retenção do original em `failed`: o objeto que excede o limite de tamanho é apagado no `complete` (TD-02). _Rationale:_ manter o arquivo acima do limite anularia o próprio limite.
+
 ### phase-03-videos/TD-09
 
 **Recommendation:** só duração, metadados e um frame são necessários, e baixar o arquivo inteiro para isso desperdiça disco e tempo. A URL presignada não pode ir para o log.
 **Libraries:** —
+
+**Revisions:**
+
+- 2026-12-28 — Além da duração, o worker persiste largura, altura, codec de vídeo, codec de áudio (nulo quando não há áudio), bitrate e tamanho em bytes, um campo por coluna. A thumbnail sai do frame a 10% da duração. _Rationale:_ evita reprocessar os vídeos para obter dados básicos, e o instante proporcional funciona em vídeos curtos e tende a evitar aberturas pretas.
 
 ### phase-03-videos/TD-10
 

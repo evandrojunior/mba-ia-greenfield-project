@@ -79,6 +79,10 @@ _Subprojects in scope:_
 **Decision:** A (S3 multipart com URLs presignadas)
 **Libraries:** @aws-sdk/client-s3, @aws-sdk/s3-request-presigner
 
+**Revisions:**
+
+- 2026-12-28 — Aceita só MP4, WebM e MOV, com limite de 10 × 2³⁰ bytes. A iniciação valida o formato e o tamanho declarados; o `complete` confere o tamanho real no storage e, se exceder o limite, apaga o objeto e marca o vídeo como `failed` com motivo, sem enfileirar o processamento. O `ffprobe` confirma no worker que o conteúdo é um vídeo num desses formatos; se não for, é falha permanente (TD-08). _Rationale:_ os bytes não passam pela API, então o que o cliente declara não basta para impor o limite; a lista fechada reduz o risco de aceitar arquivo que o navegador não reproduz (MOV ainda pode não tocar em todos, pois não há transcodificação).
+
 ---
 
 ## TD-03: Queue backend for background jobs
@@ -168,6 +172,10 @@ _Subprojects in scope:_
 
 **Decision:** B (dois eixos: `processing_status` + `publication_status`)
 
+**Revisions:**
+
+- 2026-12-28 — O vídeo nasce com `processing_status: uploading`, porque o registro e o multipart são criados na mesma iniciação; o valor `pending`, citado na Option B, não é usado. O dono pode cancelar um upload em `uploading`: o multipart é abortado e o rascunho é removido. Um job periódico faz o mesmo com uploads iniciados há mais de 24h, mesma janela de expiração do storage (TD-01). Cancelamento e limpeza só agem sobre vídeos em `uploading`, com transição atômica no banco, para não remover um vídeo cujo `complete` já foi aceito. _Rationale:_ sem isso, o upload abandonado deixaria no banco um rascunho que não pode mais ser retomado.
+
 ---
 
 ## TD-06: Public video ID / unique URL scheme
@@ -231,6 +239,10 @@ _Subprojects in scope:_
 **Decision:** A (URL presignada de GET emitida pela API)
 **Libraries:** @aws-sdk/client-s3, @aws-sdk/s3-request-presigner
 
+**Revisions:**
+
+- 2026-12-28 — Regra de acesso, igual para streaming, download e thumbnail: vídeo em `draft` só para o dono, e os demais (inclusive anônimos) recebem 404, sem revelar que ele existe; vídeo `published` para qualquer pessoa, sem login. Quem tem acesso a um vídeo que não está `ready` recebe 409. A ação de publicar continua na Fase 04; nesta fase os testes criam o estado `published` direto no banco. _Rationale:_ a regra definitiva entra agora e a Fase 04 não precisa mudar a rota.
+
 ---
 
 ## TD-08: Processing failure policy
@@ -262,6 +274,10 @@ _Subprojects in scope:_
 
 **Decision:** A (até 3 tentativas com backoff exponencial, depois `failed` com motivo; falha permanente não repete)
 
+**Revisions:**
+
+- 2026-12-28 — Exceção à retenção do original em `failed`: o objeto que excede o limite de tamanho é apagado no `complete` (TD-02). _Rationale:_ manter o arquivo acima do limite anularia o próprio limite.
+
 ---
 
 ## TD-09: Metadata extraction and thumbnail generation
@@ -287,6 +303,10 @@ _Subprojects in scope:_
 **Recommendation:** Option A — só duração, metadados e um frame são necessários, e baixar o arquivo inteiro para isso desperdiça disco e tempo. A URL presignada não pode ir para o log.
 
 **Decision:** A (`ffprobe`/`ffmpeg` lendo por URL presignada interna, chamados via `child_process.spawn`)
+
+**Revisions:**
+
+- 2026-12-28 — Além da duração, o worker persiste largura, altura, codec de vídeo, codec de áudio (nulo quando não há áudio), bitrate e tamanho em bytes, um campo por coluna. A thumbnail sai do frame a 10% da duração. _Rationale:_ evita reprocessar os vídeos para obter dados básicos, e o instante proporcional funciona em vídeos curtos e tende a evitar aberturas pretas.
 
 ---
 
