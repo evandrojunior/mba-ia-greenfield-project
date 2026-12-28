@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 2/19 completed
+**SIs:** 3/19 completed
 
 ### SI-03.1 — Infra: Subir MinIO, Redis e FFmpeg no Compose
 - **Status:** completed
@@ -19,9 +19,11 @@
   - `npm run lint` já falhava antes da fase, com erros em arquivos da fase 02. Os 3 de `env.validation.integration-spec.ts` foram corrigidos aqui.
 
 ### SI-03.3 — Criar StorageModule
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 16 passing
+- **Observations:**
+  - A listagem de partes pagina por `IsTruncated`, e não com `paginateListParts`: o MinIO devolve `NextPartNumberMarker` até na última página, e o paginador do SDK nunca terminava.
+  - A criação do bucket na subida da API passa a valer quando o `VideosModule` importar o `StorageModule` (SI-03.7); aqui foi verificada pelo teste de integração.
 
 ### SI-03.4 — Criar Entidade Video e Migration
 - **Status:** pending
