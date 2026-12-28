@@ -290,7 +290,7 @@ Entregar no backend o upload de vídeos de até 10GB direto para o object storag
 ### SI-03.10 — Expor Endpoint de Iniciação do Upload
 
 **Route:** POST /videos
-**Test Specs:** _pending /plan-test-specs_
+**Test Specs:** see `nestjs-project/specs/videos-initiate-upload.plan.md`
 **Authorization:** Authenticated
 
 **Description:** Expõe a iniciação do upload e estabelece o controller de vídeos.
@@ -320,7 +320,7 @@ Entregar no backend o upload de vídeos de até 10GB direto para o object storag
 ### SI-03.11 — Expor Endpoints de Partes do Upload
 
 **Route:** POST /videos/:publicId/upload/part-urls, GET /videos/:publicId/upload/parts
-**Test Specs:** _pending /plan-test-specs_
+**Test Specs:** see `nestjs-project/specs/videos-upload-parts.plan.md`
 **Authorization:** Owner
 
 **Description:** Expõe a assinatura das partes e a listagem usada para retomar um upload interrompido.
@@ -348,7 +348,7 @@ Entregar no backend o upload de vídeos de até 10GB direto para o object storag
 ### SI-03.12 — Expor Endpoints de Conclusão e Cancelamento
 
 **Route:** POST /videos/:publicId/upload/complete, DELETE /videos/:publicId/upload
-**Test Specs:** _pending /plan-test-specs_
+**Test Specs:** see `nestjs-project/specs/videos-upload-outcome.plan.md`
 **Authorization:** Owner
 
 **Description:** Expõe os dois desfechos possíveis de um upload em andamento.
@@ -406,7 +406,7 @@ Entregar no backend o upload de vídeos de até 10GB direto para o object storag
 ### SI-03.14 — Expor Endpoints de Consulta e Entrega
 
 **Route:** GET /videos/:publicId, GET /videos/:publicId/stream-url, GET /videos/:publicId/download-url, GET /videos/:publicId/thumbnail-url
-**Test Specs:** _pending /plan-test-specs_
+**Test Specs:** see `nestjs-project/specs/videos-delivery.plan.md`
 **Authorization:** Anonymous para `published`; Owner para `draft`
 
 **Description:** Expõe pela URL única do vídeo o seu estado, os metadados e as URLs de streaming, download e thumbnail.
