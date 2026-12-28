@@ -20,6 +20,18 @@ list() { ... }
 
 When you add a new controller anywhere in the project (videos, comments, channels, etc.), decide per-method which routes should be public and annotate them. Forgetting `@Public()` on what should be a public route causes a 401 on calls that should succeed; forgetting it on what should be authenticated is far worse — it leaks a protected endpoint.
 
+### Optional authentication
+
+Use `@OptionalAuth()` (`nestjs-project/src/auth/decorators/optional-auth.decorator.ts`) when anonymous users may call the route but the response depends on who is asking, e.g. the owner sees their own draft. Without a token, `@CurrentUser()` is `undefined`; with an invalid or expired token the guard still returns 401, so the client can refresh the session instead of being treated as anonymous.
+
+| Decorator | No token | Invalid token | Valid token |
+|-----------|----------|---------------|-------------|
+| _(none)_ | 401 | 401 | user |
+| `@OptionalAuth()` | anonymous | 401 | user |
+| `@Public()` | anonymous | ignored | ignored |
+
+Document it with `@ApiOperation({ security })`, not `@ApiBearerAuth`, listing both the empty requirement and `access-token`, as in `nestjs-project/src/videos/videos.controller.ts`.
+
 Do not invert the convention by trying to apply the JWT guard locally — the guard is global and stays global.
 
 For auth-domain rules (token rotation, `jti`, password reset flow, etc.) see `auth-jwt.md`.

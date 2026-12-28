@@ -1,3 +1,4 @@
+import { ApiProperty } from '@nestjs/swagger';
 import {
   IsIn,
   IsInt,
@@ -11,7 +12,12 @@ import {
 import { MAX_VIDEO_SIZE_BYTES, VIDEO_CONTENT_TYPES } from '../videos.constants';
 
 export class InitiateUploadDto {
-  /** Nome do arquivo escolhido pelo usuário; sem a extensão, vira o título. */
+  @ApiProperty({
+    description:
+      'Nome do arquivo escolhido pelo usuário; sem a extensão, vira o título.',
+    minLength: 1,
+    maxLength: 255,
+  })
   @IsString()
   @MinLength(1)
   @MaxLength(255)
@@ -19,11 +25,17 @@ export class InitiateUploadDto {
   @Matches(/^[^\0]*$/, { message: 'filename must not contain null characters' })
   filename: string;
 
-  /** Tipo do arquivo: `video/mp4`, `video/webm` ou `video/quicktime`. */
+  @ApiProperty({ description: 'Tipo do arquivo.', enum: VIDEO_CONTENT_TYPES })
   @IsIn(VIDEO_CONTENT_TYPES)
   content_type: string;
 
-  /** Tamanho do arquivo em bytes, até 10 GiB. */
+  @ApiProperty({
+    description: 'Tamanho do arquivo em bytes, até 10 GiB.',
+    type: 'integer',
+    format: 'int64',
+    minimum: 1,
+    maximum: MAX_VIDEO_SIZE_BYTES,
+  })
   @IsInt()
   @Min(1)
   @Max(MAX_VIDEO_SIZE_BYTES)

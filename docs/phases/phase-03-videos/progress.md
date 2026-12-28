@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 18/19 completed
+**SIs:** 19/19 completed
 
 ### SI-03.1 — Infra: Subir MinIO, Redis e FFmpeg no Compose
 - **Status:** completed
@@ -113,6 +113,8 @@
   - `MAIL_FROM` do `.env.example` impedia o `docker compose` de ler o `.env` copiado dele; foi preciso pôr aspas para o critério do clone limpo valer.
 
 ### SI-03.19 — Atualizar Contrato OpenAPI e Documentação
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 11 passing — `src/openapi-export.integration-spec.ts` (2 novos)
+- **Observations:**
+  - Os DTOs de requisição da autenticação continuam sem propriedades no `openapi.json`: o plugin do Swagger só roda no `nest build`, e o export usa `ts-node`. Os de vídeo foram declarados com `@ApiProperty`; os da Fase 02 ficaram como estavam.
+  - `next-frontend/CLAUDE.md` cita o workflow `.github/workflows/openapi-freshness.yml` e a cópia `next-frontend/openapi.json`, que não existem no repositório.

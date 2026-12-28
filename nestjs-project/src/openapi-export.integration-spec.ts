@@ -128,4 +128,79 @@ describe('exportSpec (integration)', () => {
       }
     }
   });
+
+  describe('video endpoints', () => {
+    interface Operation {
+      summary?: string;
+      security?: Record<string, unknown>[];
+      responses: Record<string, unknown>;
+    }
+    const operation = (method: string, path: string) =>
+      (document.paths as Record<string, Record<string, Operation>>)[path]?.[
+        method
+      ];
+    const uploadPath = '/videos/{publicId}/upload';
+
+    it('documents every video operation with a summary, its security and its statuses', () => {
+      const bearer = { 'access-token': [] };
+      const required = [bearer];
+      const optional = [{}, bearer];
+      const expected: [string, string, object[], string[]][] = [
+        ['post', '/videos', required, ['201', '400', '401', '404']],
+        [
+          'post',
+          `${uploadPath}/part-urls`,
+          required,
+          ['200', '400', '401', '404', '409'],
+        ],
+        [
+          'get',
+          `${uploadPath}/parts`,
+          required,
+          ['200', '401', '404', '409', '410'],
+        ],
+        [
+          'post',
+          `${uploadPath}/complete`,
+          required,
+          ['202', '400', '401', '404', '409', '410', '413', '422', '503'],
+        ],
+        ['delete', uploadPath, required, ['204', '401', '404', '409']],
+        ['get', '/videos/{publicId}', optional, ['200', '401', '404']],
+        ...['stream-url', 'download-url', 'thumbnail-url'].map(
+          (route): [string, string, object[], string[]] => [
+            'get',
+            `/videos/{publicId}/${route}`,
+            optional,
+            ['200', '401', '404', '409'],
+          ],
+        ),
+      ];
+
+      for (const [method, path, security, statuses] of expected) {
+        const documented = operation(method, path);
+        expect(documented?.summary).toBeTruthy();
+        expect(documented.security).toEqual(security);
+        expect(Object.keys(documented.responses).sort()).toEqual(statuses);
+      }
+    });
+
+    it('describes the request bodies', () => {
+      const { schemas } = document.components as {
+        schemas: Record<string, { properties: object; required: string[] }>;
+      };
+
+      expect(schemas.InitiateUploadDto.required).toEqual([
+        'filename',
+        'content_type',
+        'size',
+      ]);
+      expect(schemas.SignPartsDto.required).toEqual(['part_numbers']);
+      expect(schemas.CompleteUploadDto.required).toEqual(['parts']);
+      expect(schemas.CompletedPartDto.required).toEqual([
+        'part_number',
+        'etag',
+      ]);
+    });
+  });
 });
