@@ -18,8 +18,8 @@ This is a monorepo with three main areas:
 
 See `docs/diagrams/software-arch.mermaid` for the full diagram. Key containers:
 
-- **Frontend** (Next.js) → calls API via REST, streams from Object Storage
-- **API** (Nest.js) → business rules, auth, reads/writes DB, uploads to storage, publishes jobs to queue, sends emails. Video bytes never pass through it: the browser sends and reads files directly on the storage with presigned URLs
+- **Frontend** (Next.js) → calls API via REST, uploads to and streams from Object Storage
+- **API** (Nest.js) → business rules, auth, reads/writes DB, signs storage URLs, publishes jobs to queue, sends emails. Video bytes never pass through it: the browser sends and reads files directly on the storage with presigned URLs
 - **Video Worker** (FFmpeg) → consumes jobs from queue, processes videos, updates DB and storage
 - **Database** (PostgreSQL) → users, channels, videos and auth tokens (comments and likes in phase 06)
 - **Object Storage** (S3/MinIO) → video files and thumbnails
