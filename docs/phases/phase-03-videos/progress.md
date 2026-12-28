@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 4/19 completed
+**SIs:** 5/19 completed
 
 ### SI-03.1 — Infra: Subir MinIO, Redis e FFmpeg no Compose
 - **Status:** completed
@@ -32,9 +32,10 @@
   - O `DROP TABLE ... CASCADE` em paralelo de `migrations.integration-spec.ts` entrava em deadlock com a nova FK e deixava o banco pela metade; virou um comando único.
 
 ### SI-03.5 — Implementar VideosService com ID Público e Regra de Acesso
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 30 passing
+- **Observations:**
+  - `ChannelsService.createChannel` repete o insert dentro da mesma transação sem SAVEPOINT; numa colisão concorrente real o Postgres aborta a transação e a repetição falha. É anterior a esta fase e fica como tarefa separada.
 
 ### SI-03.6 — Suportar Autenticação Opcional no JwtAuthGuard
 - **Status:** pending
