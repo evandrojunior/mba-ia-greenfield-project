@@ -17,7 +17,7 @@ libs:
     context7_id: "/taskforcesh/bullmq"
     fetched_at: "2026-12-28T10:55:02-03:00"
   "ioredis":
-    version: "^6.2.0"
+    version: "^5.11.1"
     context7_id: "/redis/ioredis"
     fetched_at: "2026-12-28T10:55:02-03:00"
 sources_mtime:
@@ -26,9 +26,9 @@ sources_mtime:
 
 # phase-03-videos — Library References
 
-Resumo da documentação (Context7) das bibliotecas decididas nesta fase, só com o que os TDs usam. As versões são as atuais no npm em 2026-12-28, exceto `@nestjs/bullmq`, fixada pelo TD-03. Nada foi instalado ainda.
+Resumo da documentação (Context7) das bibliotecas decididas nesta fase, só com o que os TDs usam. As versões são as atuais no npm em 2026-12-28, exceto `@nestjs/bullmq`, fixada pelo TD-03, e `ioredis`, mantida na 5 porque o `typeorm` 0.3.x do projeto declara o peer `ioredis@^5.0.4`.
 
-**Compatibilidade (npm):** `@nestjs/bullmq@11.0.5` aceita NestJS 10/11 e `bullmq` 3 a 6. No `bullmq` 6 o `ioredis` (>= 5) virou peer dependency opcional, então precisa ser instalado explicitamente. `@aws-sdk/*` e `ioredis` 6 exigem Node >= 20 (o projeto usa 25.6).
+**Compatibilidade (npm):** `@nestjs/bullmq@11.0.5` aceita NestJS 10/11 e `bullmq` 3 a 6. No `bullmq` 6 o `ioredis` (>= 5) virou peer dependency opcional, então precisa ser instalado explicitamente. `@aws-sdk/*` exige Node >= 20 (o projeto usa 25.6).
 
 ### @aws-sdk/client-s3
 

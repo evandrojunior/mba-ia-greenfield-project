@@ -4,7 +4,7 @@ name: phase-03-videos
 test_specs_aware: true
 sources_mtime:
   docs/phases/phase-03-videos/context.md: "2026-12-28T10:55:02-03:00"
-  docs/phases/phase-03-videos/library-refs.md: "2026-12-28T10:55:02-03:00"
+  docs/phases/phase-03-videos/library-refs.md: "2026-12-28T15:14:50-03:00"
   docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-28T10:53:33-03:00"
   docs/decisions/technical-decisions-openapi-docs-nestjs.md: "2026-12-16T16:01:05-03:00"
   docs/decisions/technical-decisions-next-frontend-openapi-typing.md: "2026-12-16T16:01:05-03:00"
@@ -51,7 +51,7 @@ Entregar no backend o upload de vídeos de até 10GB direto para o object storag
 
 **Technical actions:**
 
-1. Instalar no container `@aws-sdk/client-s3@^3.1197.0`, `@aws-sdk/s3-request-presigner@^3.1197.0`, `@nestjs/bullmq@^11.0.5`, `bullmq@^6.9.3` e `ioredis@^6.2.0`, e rodar `npm audit` em seguida (per `phase-03-videos/TD-01`, `phase-03-videos/TD-03`)
+1. Instalar no container `@aws-sdk/client-s3@^3.1197.0`, `@aws-sdk/s3-request-presigner@^3.1197.0`, `@nestjs/bullmq@^11.0.5`, `bullmq@^6.9.3` e `ioredis@^5.11.1`, e rodar `npm audit` em seguida (per `phase-03-videos/TD-01`, `phase-03-videos/TD-03`)
 2. Criar `src/config/storage.config.ts` (`endpoint`, `publicEndpoint`, `region`, `bucket`, `accessKey`, `secretKey`) e `src/config/queue.config.ts` (`host`, `port`, `prefix`) com `registerAs` (per `phase-01-configuracao-base/TD-03`)
 3. Atualizar `src/config/env.validation.ts` e `.env.example` — `STORAGE_ACCESS_KEY` e `STORAGE_SECRET_KEY` obrigatórias; com padrão: `STORAGE_ENDPOINT` (`http://minio:9000`), `STORAGE_PUBLIC_ENDPOINT` (`http://localhost:9000`, o endereço visto pelo navegador), `STORAGE_REGION` (`us-east-1`), `STORAGE_BUCKET` (`streamtube`), `REDIS_HOST` (`redis`), `REDIS_PORT` (`6379`), `QUEUE_PREFIX` (`bull`)
 4. Criar `src/core/core.module.ts` — mover do `AppModule` o `ConfigModule.forRoot` e o `TypeOrmModule.forRootAsync`, e acrescentar `BullModule.forRootAsync` com `connection` e `prefix`; `AppModule` passa a importar `CoreModule`

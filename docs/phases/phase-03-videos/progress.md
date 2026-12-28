@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 1/19 completed
+**SIs:** 2/19 completed
 
 ### SI-03.1 — Infra: Subir MinIO, Redis e FFmpeg no Compose
 - **Status:** completed
@@ -11,9 +11,12 @@
   - `minio` guarda os objetos em volume anônimo, como o `db`: `docker compose down` seguido de `up` começa vazio; `scripts/down.sh` usa `stop` e preserva.
 
 ### SI-03.2 — Infra: Instalar Dependências, Configurar Namespaces e Extrair CoreModule
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 8 passing
+- **Observations:**
+  - `ioredis` instalado em `^5.11.1`, e não `^6.2.0`: o `typeorm` 0.3.x declara o peer `ioredis@^5.0.4` e o npm recusa a 6. Decisão do usuário; plano e `library-refs.md` corrigidos.
+  - `npm audit`: 108 vulnerabilidades antes e depois, nenhuma nas bibliotecas novas. Corrigir as antigas é outra tarefa.
+  - `npm run lint` já falhava antes da fase, com erros em arquivos da fase 02. Os 3 de `env.validation.integration-spec.ts` foram corrigidos aqui.
 
 ### SI-03.3 — Criar StorageModule
 - **Status:** pending
