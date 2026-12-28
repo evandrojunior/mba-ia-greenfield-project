@@ -16,6 +16,21 @@ wait_http() {
   done
 }
 
+# Espera o worker de vídeo anunciar que subiu; se não subir, mostra os logs e falha. Rodar em $BACK.
+wait_video_worker() {
+  local id started i=0
+  id=$(docker compose ps -aq video-worker)
+  [ -n "$id" ] || { echo "O container do video-worker não existe." >&2; return 1; }
+  while true; do
+    # Só vale a mensagem do início atual: os logs guardam os anteriores.
+    started=$(docker inspect -f '{{.State.StartedAt}}' "$id")
+    case "$(docker logs --since "$started" "$id" 2>&1)" in *"Video worker started"*) return ;; esac
+    i=$((i + 2))
+    [ "$i" -ge 90 ] && { docker logs --tail 30 "$id" >&2; echo "O video-worker não subiu." >&2; return 1; }
+    sleep 2
+  done
+}
+
 # Sobe o dev server do front (3001) em background, se ainda não responde. Uso: start_front_dev [VAR=valor]
 # O compose do front define MSW_ENABLED=true; por isso o padrão aqui força false (front real, falando com a API).
 start_front_dev() {

@@ -23,7 +23,11 @@
 
 ## Description
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+API do StreamTube e worker de processamento de vídeo. O passo a passo completo está no [README da raiz](../README.md).
+
+Tudo roda em containers (`docker compose up -d --build`): `nestjs-api`, `video-worker`, `db` (PostgreSQL), `mailpit`, `minio` (storage) e `redis` (fila). As variáveis estão em `.env.example`; as da Fase 03 são `STORAGE_*`, `REDIS_*` e `QUEUE_PREFIX`.
+
+Os comandos abaixo rodam dentro do container: `docker compose exec nestjs-api <comando>`.
 
 ## Project setup
 
@@ -42,6 +46,13 @@ $ npm run start:dev
 
 # production mode
 $ npm run start:prod
+
+# video worker (o container video-worker já roda o equivalente ao primeiro)
+$ npm run start:worker:dev
+$ npm run start:worker:prod
+
+# atualiza o openapi.json
+$ npm run openapi:export
 ```
 
 ## Run tests

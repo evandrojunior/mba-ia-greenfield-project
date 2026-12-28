@@ -8,12 +8,15 @@ import { DomainExceptionFilter } from './common/filters/domain-exception.filter'
 import { ValidationExceptionFilter } from './common/filters/validation-exception.filter';
 import swaggerConfig from './config/swagger.config';
 import { buildSwaggerDocument } from './swagger/swagger-document';
+import { useCompleteUploadBodyParser } from './videos/complete-upload-body-parser';
 import swaggerMetadata from './metadata.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const configService = app.get(ConfigService);
   const port = configService.get<number>('app.port') ?? 3000;
+
+  useCompleteUploadBodyParser(app);
 
   app.useGlobalPipes(
     new ValidationPipe({

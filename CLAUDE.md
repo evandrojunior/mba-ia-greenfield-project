@@ -8,22 +8,22 @@ More info in the project overview: [docs/project-plan.md](docs/project-plan.md)
 
 ## Repository Structure
 
-This is a monorepo with two main areas:
+This is a monorepo with three main areas:
 
-- `nestjs-project/` — Backend API (NestJS 11, TypeScript, Express). Contains modules for users, channels, videos, comments, etc.
+- `nestjs-project/` — Backend API (NestJS 11, TypeScript, Express). Contains modules for auth, users, channels, mail, videos and video processing. Comments and likes are planned for phase 06.
 - `docs/` — Project documentation, architecture diagrams, and planning.
-- `next-frontend/` (Next.js) — not yet initialized
+- `next-frontend/` — Web interface (Next.js 16, App Router). Contains the authentication screens and their BFF Route Handlers; there are no video screens yet.
 
 ## Architecture (C4 Container Diagram)
 
 See `docs/diagrams/software-arch.mermaid` for the full diagram. Key containers:
 
-- **Frontend** (Next.js) → calls API via REST, streams from Object Storage
-- **API** (Nest.js) → business rules, auth, reads/writes DB, uploads to storage, publishes jobs to queue, sends emails
+- **Frontend** (Next.js) → calls API via REST, uploads to and streams from Object Storage
+- **API** (Nest.js) → business rules, auth, reads/writes DB, signs storage URLs, publishes jobs to queue, sends emails. Video bytes never pass through it: the browser sends and reads files directly on the storage with presigned URLs
 - **Video Worker** (FFmpeg) → consumes jobs from queue, processes videos, updates DB and storage
-- **Database** (PostgreSQL) → users, channels, videos, comments, likes
+- **Database** (PostgreSQL) → users, channels, videos and auth tokens (comments and likes in phase 06)
 - **Object Storage** (S3/MinIO) → video files and thumbnails
-- **Message Queue** (TBD) → video processing job queue
+- **Message Queue** (Redis + BullMQ) → video processing and upload cleanup jobs
 - **Email Service** (SMTP) → account confirmation and password recovery
 
 ## Docker Networking
@@ -43,11 +43,11 @@ This applies to all environment variables, configuration files, and code that re
 
 | Script | O que faz |
 |--------|-----------|
-| `scripts/up.sh` | Sobe backend (containers, `npm install`, migrations, `start:dev`) e frontend (containers, `npm install`, `npm run dev`). Idempotente; espera API (`:3000`) e front (`:3001`) responderem. Exige `next-frontend/.env.local`. |
+| `scripts/up.sh` | Sobe backend (containers, `npm install`, migrations, `video-worker`, `start:dev`) e frontend (containers, `npm install`, `npm run dev`). Idempotente; espera API (`:3000`) e front (`:3001`) responderem, e o `video-worker` anunciar que subiu. O worker não recarrega o código sozinho: rode de novo (ou `docker compose restart video-worker`) depois de alterar o processamento. Exige `next-frontend/.env.local`. |
 | `scripts/test.sh [backend\|frontend\|e2e\|all]` | Roda os testes (padrão `all`). `e2e` reinicia o dev server do front com `MSW_ENABLED=true`, roda o Playwright no host e restaura o dev server normal. Requer `up.sh` antes. |
-| `scripts/down.sh` | Para as stacks do frontend e do backend ao terminar (`stop`, não `down`: o db não tem volume nomeado e removê-lo apagaria os dados). `up.sh` retoma os containers. |
+| `scripts/down.sh` | Para as stacks do frontend e do backend ao terminar (`stop`, não `down`: db, MinIO e Redis não têm volume nomeado e removê-los apagaria os dados). `up.sh` retoma os containers. |
 
-URLs: frontend http://localhost:3001, API http://localhost:3000, Mailpit http://localhost:8025.
+URLs: frontend http://localhost:3001, API http://localhost:3000, Mailpit http://localhost:8025, MinIO http://localhost:9000 (console em http://localhost:9001).
 
 ## Working Principles
 

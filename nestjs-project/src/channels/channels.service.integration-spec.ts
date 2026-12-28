@@ -1,15 +1,12 @@
 import { DataSource, Repository } from 'typeorm';
-import { RefreshToken } from '../auth/entities/refresh-token.entity';
-import { VerificationToken } from '../auth/entities/verification-token.entity';
 import {
+  ALL_ENTITIES,
   cleanAllTables,
   createTestDataSource,
 } from '../test/create-test-data-source';
 import { User } from '../users/entities/user.entity';
 import { ChannelsService } from './channels.service';
 import { Channel } from './entities/channel.entity';
-
-const ALL_ENTITIES = [User, Channel, RefreshToken, VerificationToken];
 
 describe('ChannelsService (integration)', () => {
   let dataSource: DataSource;
@@ -87,6 +84,24 @@ describe('ChannelsService (integration)', () => {
 
       const channels = await channelRepository.find();
       expect(channels).toHaveLength(2);
+    });
+  });
+
+  describe('findByUserId', () => {
+    it('returns the channel of the user, or null when there is none', async () => {
+      const owner = await createUser();
+      const withoutChannel = await createUser();
+      const channel = await channelsService.createChannel(
+        owner.id,
+        'dono@example.com',
+      );
+
+      await expect(
+        channelsService.findByUserId(owner.id),
+      ).resolves.toMatchObject({ id: channel.id });
+      await expect(
+        channelsService.findByUserId(withoutChannel.id),
+      ).resolves.toBeNull();
     });
   });
 });

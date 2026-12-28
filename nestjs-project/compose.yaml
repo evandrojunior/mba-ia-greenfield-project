@@ -12,6 +12,34 @@ services:
         condition: service_healthy
       mailpit:
         condition: service_started
+      minio:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Mesma imagem e código da API, em processo separado (phase-03-videos/TD-04).
+  video-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    # Direto no Node: com `npm run`, o `sh` intermediário morre com o SIGTERM e leva o worker junto.
+    command: node -r ts-node/register -r tsconfig-paths/register src/worker.ts
+    # Sem `init`, o Node seria o PID 1 e ignoraria um SIGTERM recebido durante a inicialização.
+    init: true
+    # Num clone novo, falha e recomeça até o `npm install` terminar.
+    restart: unless-stopped
+    # O job em andamento termina antes de o processo sair. Cobre os limites do `MediaService`
+    # (60 s de probe + 2 × 120 s de frame), com 1 min para storage e banco.
+    stop_grace_period: 6m
+    volumes:
+      - .:/home/node/app
+    depends_on:
+      db:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
   db:
     image: postgres:17
@@ -33,4 +61,29 @@ services:
       - "1025:1025"
       - "8025:8025"
 
+  # Build comunitário: as imagens oficiais do MinIO deixaram de ser publicadas (phase-03-videos/TD-01).
+  minio:
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    command: server /data --console-address ":9001"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      - MINIO_ROOT_USER=streamtube
+      - MINIO_ROOT_PASSWORD=streamtube
+      - MINIO_API_CORS_ALLOW_ORIGIN=http://localhost:3001
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
 
+  redis:
+    image: redis:8.12.2-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
