@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 13/19 completed
+**SIs:** 14/19 completed
 
 ### SI-03.1 — Infra: Subir MinIO, Redis e FFmpeg no Compose
 - **Status:** completed
@@ -86,8 +86,8 @@
 - **Observations:** none
 
 ### SI-03.14 — Expor Endpoints de Consulta e Entrega
-- **Status:** pending
-- **Tests:** —
+- **Status:** completed
+- **Tests:** 6 passing — `test/videos-delivery.e2e-spec.ts`
 - **Observations:** none
 
 ### SI-03.15 — Implementar MediaService com FFmpeg
