@@ -1,6 +1,6 @@
 # phase-03-videos — Progress
 
-**Status:** in_progress
+**Status:** completed
 **SIs:** 19/19 completed
 
 ### SI-03.1 — Infra: Subir MinIO, Redis e FFmpeg no Compose
@@ -118,3 +118,9 @@
 - **Observations:**
   - Os DTOs de requisição da autenticação continuam sem propriedades no `openapi.json`: o plugin do Swagger só roda no `nest build`, e o export usa `ts-node`. Os de vídeo foram declarados com `@ApiProperty`; os da Fase 02 ficaram como estavam.
   - `next-frontend/CLAUDE.md` cita o workflow `.github/workflows/openapi-freshness.yml` e a cópia `next-frontend/openapi.json`, que não existem no repositório.
+
+### Verificação final
+- **Suítes:** 352 testes unitários e de integração, 75 E2E (23 dos 4 arquivos de vídeo), todos passando
+- **Checagens:** `tsc --noEmit`, `npm run lint` (0 erros) e `npm run build` limpos; `scripts/up.sh` executado por inteiro
+- **Observations:**
+  - Os 142 erros de lint da fase 02 foram corrigidos em commit separado, só com tipagem; sobra 1 aviso antigo em `auth.service.integration-spec.ts`.
