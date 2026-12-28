@@ -384,15 +384,24 @@ describe('VideoUploadsService', () => {
     }, 10_000);
   });
 
+  /** Vídeo ainda em `uploading`: a limpeza do storage roda antes de a remoção valer. */
+  const removeAfterCleanUp = async (
+    _id: string,
+    cleanUp: () => Promise<void>,
+  ) => {
+    await cleanUp();
+    return true;
+  };
+
   describe('cancel', () => {
     const run = () => service.cancel('user-1', 'abc');
 
     beforeEach(() => {
       videosService.findOwned.mockResolvedValue(videoIn(UPLOADING));
-      videosService.deleteUploading.mockResolvedValue(true);
+      videosService.deleteUploading.mockImplementation(removeAfterCleanUp);
     });
 
-    it('should remove the row before touching the storage', async () => {
+    it('should abort the upload and delete the object', async () => {
       await run();
 
       expect(storage.abortMultipartUpload).toHaveBeenCalledWith(
@@ -402,9 +411,6 @@ describe('VideoUploadsService', () => {
       expect(storage.deleteObject).toHaveBeenCalledWith(
         'videos/video-1/original',
       );
-      const [removed] = videosService.deleteUploading.mock.invocationCallOrder;
-      const [aborted] = storage.abortMultipartUpload.mock.invocationCallOrder;
-      expect(removed).toBeLessThan(aborted);
     });
 
     it('should still delete the object when the upload no longer exists', async () => {
@@ -445,7 +451,7 @@ describe('VideoUploadsService', () => {
         { ...videoIn(UPLOADING), id: 'video-1', original_key: 'key-1' },
         { ...videoIn(UPLOADING), id: 'video-2', original_key: 'key-2' },
       ]);
-      videosService.deleteUploading.mockResolvedValue(true);
+      videosService.deleteUploading.mockImplementation(removeAfterCleanUp);
       storage.abortMultipartUpload.mockRejectedValueOnce(
         new Error('storage down'),
       );

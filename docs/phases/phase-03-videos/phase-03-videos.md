@@ -264,7 +264,7 @@ Entregar no backend o upload de vídeos de até 10GB direto para o object storag
 
 **Technical actions:**
 
-1. Implementar em `VideoUploadsService` a remoção comum — `DELETE` condicionado a `processing_status = 'uploading'`; só com a linha removida, abortar o multipart (tolerando que não exista mais) e apagar o objeto, se houver (per `phase-03-videos/TD-05`)
+1. Implementar em `VideoUploadsService` a remoção comum — `DELETE` condicionado a `processing_status = 'uploading'`; só com a linha removida, e antes do commit, abortar o multipart (tolerando que não exista mais) e apagar o objeto, se houver; se o storage falhar, o rollback mantém o registro e a remoção pode ser repetida (per `phase-03-videos/TD-05`)
 2. Implementar `cancel` — só para o dono; zero linhas removidas resulta em `VIDEO_NOT_UPLOADING` ou, se o vídeo sumiu, `VIDEO_NOT_FOUND` (per `phase-03-videos/TD-05`)
 3. Implementar `expireStaleUploads` — aplica a remoção aos vídeos em `uploading` com `created_at` há mais de 24h; a falha em um deles é registrada em log e não interrompe os demais (per `phase-03-videos/TD-05`)
 4. Exportar `VideoUploadsService` do `VideosModule`, para uso pelo worker

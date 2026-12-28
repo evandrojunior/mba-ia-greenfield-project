@@ -400,6 +400,43 @@ describe('VideoUploadsService (integration)', () => {
       ).resolves.toEqual([]);
     });
 
+    it.each([
+      [
+        'cancelling again',
+        (video: Video) => service.cancel(channel.user_id, video.public_id),
+      ],
+      ['the periodic cleanup', () => service.expireStaleUploads()],
+    ])(
+      'should keep the row when the storage fails, so that %s removes everything',
+      async (_retry, retry) => {
+        const video = await initiate();
+        const etag = await sendPart(video, 1, 'um');
+        // Conclusão interrompida depois da montagem: há objeto, e o vídeo segue em `uploading`.
+        await storage.completeMultipartUpload(
+          video.original_key,
+          video.upload_id!,
+          [{ partNumber: 1, etag }],
+        );
+        await dataSource.query(
+          `UPDATE videos SET created_at = now() - interval '25 hours' WHERE id = $1`,
+          [video.id],
+        );
+        jest
+          .spyOn(storage, 'deleteObject')
+          .mockRejectedValueOnce(new Error('storage down'));
+
+        await expect(
+          service.cancel(channel.user_id, video.public_id),
+        ).rejects.toThrow('storage down');
+        await expect(
+          videos.findOneByOrFail({ id: video.id }),
+        ).resolves.toMatchObject({ processing_status: 'uploading' });
+
+        await retry(video);
+        await expectGone(video);
+      },
+    );
+
     it('should let only one win when completing and cancelling at the same time', async () => {
       const outcomes = new Set<string>();
       for (let round = 0; round < 30; round++) {

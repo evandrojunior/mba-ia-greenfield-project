@@ -183,13 +183,19 @@ export class VideoUploadsService {
   }
 
   /**
-   * O registro sai primeiro: só quem o removeu mexe no storage, então uma conclusão já aceita
-   * nunca perde o objeto.
+   * Só quem removeu o registro mexe no storage, então uma conclusão já aceita nunca perde o objeto.
+   * A remoção só vale depois da limpeza: sem o registro, ninguém mais acharia o que sobrou.
    */
   private async removeUploading(video: Video): Promise<boolean> {
-    if (!(await this.videosService.deleteUploading(video.id))) return false;
+    return this.videosService.deleteUploading(video.id, () =>
+      this.discardUpload(video as UploadingVideo),
+    );
+  }
 
-    const { original_key: key, upload_id: uploadId } = video as UploadingVideo;
+  private async discardUpload({
+    original_key: key,
+    upload_id: uploadId,
+  }: UploadingVideo): Promise<void> {
     try {
       await this.storage.abortMultipartUpload(key, uploadId);
     } catch (error) {
@@ -197,7 +203,6 @@ export class VideoUploadsService {
       if (!(error instanceof StorageUploadNotFoundError)) throw error;
     }
     await this.storage.deleteObject(key);
-    return true;
   }
 
   private async finishUpload(

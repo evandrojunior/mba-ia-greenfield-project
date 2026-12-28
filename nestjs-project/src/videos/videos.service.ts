@@ -103,13 +103,23 @@ export class VideosService {
     return affected === 1;
   }
 
-  /** Remove o vídeo só se ele ainda está em `uploading`; `false` se já saiu desse estado ou não existe. */
-  async deleteUploading(id: string): Promise<boolean> {
-    const { affected } = await this.videos.delete({
-      id,
-      processing_status: VideoProcessingStatus.UPLOADING,
+  /**
+   * Remove o vídeo só se ele ainda está em `uploading`; `false` se já saiu desse estado ou não existe.
+   * `cleanUp` roda antes do commit: se falhar, o registro volta e a remoção pode ser repetida.
+   */
+  async deleteUploading(
+    id: string,
+    cleanUp: () => Promise<void>,
+  ): Promise<boolean> {
+    return this.videos.manager.transaction(async (manager) => {
+      const { affected } = await manager.delete(Video, {
+        id,
+        processing_status: VideoProcessingStatus.UPLOADING,
+      });
+      if (affected !== 1) return false;
+      await cleanUp();
+      return true;
     });
-    return affected === 1;
   }
 
   async findUploadingOlderThan(ageMs: number): Promise<Video[]> {
